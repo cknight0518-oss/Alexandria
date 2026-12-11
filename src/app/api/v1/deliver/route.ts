@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { books, saveToDrive } = parsed.data;
+  const { books, sendToKindle, saveToDrive } = parsed.data;
   const { accessToken } = auth.user;
 
   // 1. Load User State & Persistent Rate Limit
@@ -87,14 +87,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const targetDriveFolderId = initialState.driveFolderId || folderId;
+  const targetDriveFolderLabel = initialState.driveFolderName || "Standard Ebooks";
+
   if (
-    !initialState.kindleEmail ||
-    !initialState.kindleEmail.toLowerCase().endsWith("@kindle.com")
+    sendToKindle &&
+    (!initialState.kindleEmail ||
+      !initialState.kindleEmail.toLowerCase().endsWith("@kindle.com"))
   ) {
     return apiError(
       400,
       "KINDLE_EMAIL_MISSING",
-      "Please configure a valid @kindle.com address in Settings before sending books."
+      "Please configure a valid @kindle.com address in Settings before sending books to Kindle."
     );
   }
 
@@ -122,69 +126,71 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 3. 18 MB Raw Attachment Guard
-  const totalBytes = fetched.reduce((sum, item) => sum + item.buffer.length, 0);
-  if (totalBytes > MAX_RAW_ATTACHMENT_BYTES) {
-    if (saveToDrive) {
-      try {
-        const sentAt = new Date().toISOString();
-        const uploadedIds = new Map<string, string>();
-        for (const item of fetched) {
-          const upload = await uploadEpubToDrive({
-            accessToken,
-            folderId,
-            filename: item.filename,
-            buffer: item.buffer,
-          });
-          uploadedIds.set(item.book.slug, upload.fileId);
-        }
-        await mutateLibraryState(accessToken, (current) => {
-          const next = structuredClone(current);
+  // 3. 18 MB Raw Attachment Guard (only applies when emailing to Kindle)
+  if (sendToKindle) {
+    const totalBytes = fetched.reduce((sum, item) => sum + item.buffer.length, 0);
+    if (totalBytes > MAX_RAW_ATTACHMENT_BYTES) {
+      if (saveToDrive) {
+        try {
+          const sentAt = new Date().toISOString();
+          const uploadedIds = new Map<string, string>();
           for (const item of fetched) {
-            const driveFileId = uploadedIds.get(item.book.slug);
-            next.sent[item.book.slug] = {
-              sentAt,
-              destinations: ["drive"],
-              ...(driveFileId ? { driveFileId } : {}),
-            };
+            const upload = await uploadEpubToDrive({
+              accessToken,
+              folderId: targetDriveFolderId,
+              filename: item.filename,
+              buffer: item.buffer,
+            });
+            uploadedIds.set(item.book.slug, upload.fileId);
           }
-          return next;
-        });
-      } catch (err) {
-        console.error(
-          "[api/v1/deliver] Drive upload failed during oversized fallback:",
-          err
-        );
+          await mutateLibraryState(accessToken, (current) => {
+            const next = structuredClone(current);
+            for (const item of fetched) {
+              const driveFileId = uploadedIds.get(item.book.slug);
+              next.sent[item.book.slug] = {
+                sentAt,
+                destinations: ["drive"],
+                ...(driveFileId ? { driveFileId } : {}),
+              };
+            }
+            return next;
+          });
+        } catch (err) {
+          console.error(
+            "[api/v1/deliver] Drive upload failed during oversized fallback:",
+            err
+          );
+        }
       }
+
+      const totalMb = (totalBytes / (1024 * 1024)).toFixed(1);
+      return apiError(
+        413,
+        "ATTACHMENT_TOO_LARGE",
+        saveToDrive
+          ? `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Saved to your Google Drive /${targetDriveFolderLabel} folder instead.`
+          : `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Try sending fewer books at once or saving to Google Drive.`
+      );
     }
 
-    const totalMb = (totalBytes / (1024 * 1024)).toFixed(1);
-    return apiError(
-      413,
-      "ATTACHMENT_TOO_LARGE",
-      saveToDrive
-        ? `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Saved to your Google Drive /Standard Ebooks folder instead.`
-        : `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Try sending fewer books at once or saving to Google Drive.`
-    );
-  }
-
-  // 4. Send to Kindle via Nodemailer
-  try {
-    await sendEpubsToKindle({
-      to: initialState.kindleEmail,
-      attachments: fetched.map((item) => ({
-        filename: item.filename,
-        buffer: item.buffer,
-        title: item.book.title,
-      })),
-    });
-  } catch (err) {
-    const message =
-      err instanceof MailDeliveryError
-        ? err.message
-        : "Failed to deliver EPUB(s) to Kindle.";
-    console.error("[api/v1/deliver] SMTP delivery error:", err);
-    return apiError(502, "MAIL_DELIVERY_FAILED", message);
+    // 4. Send to Kindle via Nodemailer
+    try {
+      await sendEpubsToKindle({
+        to: initialState.kindleEmail,
+        attachments: fetched.map((item) => ({
+          filename: item.filename,
+          buffer: item.buffer,
+          title: item.book.title,
+        })),
+      });
+    } catch (err) {
+      const message =
+        err instanceof MailDeliveryError
+          ? err.message
+          : "Failed to deliver EPUB(s) to Kindle.";
+      console.error("[api/v1/deliver] SMTP delivery error:", err);
+      return apiError(502, "MAIL_DELIVERY_FAILED", message);
+    }
   }
 
   // 5. Upload to Google Drive (if requested)
@@ -194,7 +200,7 @@ export async function POST(request: NextRequest) {
       for (const item of fetched) {
         const upload = await uploadEpubToDrive({
           accessToken,
-          folderId,
+          folderId: targetDriveFolderId,
           filename: item.filename,
           buffer: item.buffer,
         });
@@ -212,16 +218,19 @@ export async function POST(request: NextRequest) {
       return apiError(
         502,
         "DRIVE_SYNC_FAILED",
-        "Book(s) were emailed to Kindle, but uploading to Google Drive failed."
+        sendToKindle
+          ? "Book(s) were emailed to Kindle, but uploading to Google Drive failed."
+          : "Failed to upload EPUB(s) to your Google Drive folder."
       );
     }
   }
 
   // 6. Persist State via conflict-safe read-mutate-write
   const sentAt = new Date().toISOString();
-  const destinations: DeliveryDestination[] = saveToDrive
-    ? ["kindle", "drive"]
-    : ["kindle"];
+  const destinations: DeliveryDestination[] = [
+    ...(sendToKindle ? (["kindle"] as const) : []),
+    ...(saveToDrive ? (["drive"] as const) : []),
+  ];
 
   let updatedState: LibraryState;
   try {

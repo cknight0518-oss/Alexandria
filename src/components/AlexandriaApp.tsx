@@ -377,6 +377,7 @@ function AlexandriaWorkspace({
         inTbr={Boolean(selectedBook && state?.tbr.includes(selectedBook.slug))}
         sentRecord={selectedBook ? state?.sent[selectedBook.slug] : undefined}
         kindleConfigured={Boolean(state?.kindleEmail)}
+        driveFolderName={state?.driveFolderName}
         onClose={() => setSelectedBook(null)}
         onToggleTbr={(slug) => void handleToggleTbr(slug)}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -386,7 +387,7 @@ function AlexandriaWorkspace({
       {/* Settings Modal */}
       {state && (
         <SettingsModal
-          key={`${settingsOpen}-${state.kindleEmail}-${state.senderWhitelisted}`}
+          key={`${settingsOpen}-${state.kindleEmail}-${state.senderWhitelisted}-${state.driveFolderId ?? ""}`}
           open={settingsOpen}
           state={state}
           senderAddress={senderAddress}

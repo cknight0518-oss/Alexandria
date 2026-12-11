@@ -13,6 +13,7 @@ interface BookDetailModalProps {
   inTbr: boolean;
   sentRecord?: SentBookRecord;
   kindleConfigured: boolean;
+  driveFolderName?: string;
   onClose: () => void;
   onToggleTbr: (slug: string) => void;
   onOpenSettings: () => void;
@@ -24,12 +25,15 @@ export function BookDetailModal({
   inTbr,
   sentRecord,
   kindleConfigured,
+  driveFolderName,
   onClose,
   onToggleTbr,
   onOpenSettings,
   onStateUpdated,
 }: BookDetailModalProps) {
-  const [delivering, setDelivering] = useState<"kindle" | "both" | null>(null);
+  const [delivering, setDelivering] = useState<
+    "kindle" | "drive" | "both" | null
+  >(null);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -38,18 +42,23 @@ export function BookDetailModal({
 
   if (!book) return null;
 
-  const handleDeliver = async (saveToDrive: boolean) => {
+  const folderLabel = driveFolderName ? `/${driveFolderName}` : "/Standard Ebooks";
+
+  const handleDeliver = async (mode: "kindle" | "drive" | "both") => {
     setStatusMessage(null);
-    if (!kindleConfigured) {
+    const sendToKindle = mode === "kindle" || mode === "both";
+    const saveToDrive = mode === "drive" || mode === "both";
+
+    if (sendToKindle && !kindleConfigured) {
       setStatusMessage({
         type: "error",
-        text: "Configure your @kindle.com address first to deliver books.",
+        text: "Configure your @kindle.com address first to send to Kindle, or use Save to Drive.",
         needsSettings: true,
       });
       return;
     }
 
-    setDelivering(saveToDrive ? "both" : "kindle");
+    setDelivering(mode);
     audioEngine.playClick();
 
     try {
@@ -66,6 +75,7 @@ export function BookDetailModal({
               epubUrl: book.epubUrl,
             },
           ],
+          sendToKindle,
           saveToDrive,
         }),
       });
@@ -96,9 +106,12 @@ export function BookDetailModal({
       audioEngine.playSuccess();
       setStatusMessage({
         type: "success",
-        text: saveToDrive
-          ? "Delivered to your Kindle and saved to Google Drive /Standard Ebooks!"
-          : "Delivered to your Kindle!",
+        text:
+          mode === "both"
+            ? `Delivered to your Kindle and saved to Google Drive ${folderLabel}!`
+            : mode === "drive"
+              ? `Saved to Google Drive ${folderLabel}!`
+              : "Delivered to your Kindle!",
       });
     } catch {
       setStatusMessage({
@@ -230,23 +243,45 @@ export function BookDetailModal({
         )}
 
         {/* Primary delivery buttons */}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-[#472E1E] pt-4 sm:grid-cols-2">
-          <button
-            type="button"
-            disabled={delivering !== null}
-            onClick={() => void handleDeliver(false)}
-            className="pixel-btn bg-[#9E2A2B] px-4 py-3 font-pixel text-[10px] text-[#F5EBD6]"
-          >
-            {delivering === "kindle" ? "SENDING..." : "SEND TO KINDLE"}
-          </button>
-          <button
-            type="button"
-            disabled={delivering !== null}
-            onClick={() => void handleDeliver(true)}
-            className="pixel-btn bg-[#2D6A4F] px-4 py-3 font-pixel text-[10px] text-[#F5EBD6]"
-          >
-            {delivering === "both" ? "SENDING + SAVING..." : "SEND + SAVE TO DRIVE"}
-          </button>
+        <div className="mt-5 border-t border-[#472E1E] pt-4">
+          <div className="mb-3 flex items-center justify-between text-xs text-[#B8A88A]">
+            <span>
+              Drive folder: <code className="text-[#74C69D]">{folderLabel}</code>
+            </span>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="underline underline-offset-4 text-[#F4C44E] hover:text-[#F5EBD6]"
+            >
+              Change folder
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              disabled={delivering !== null}
+              onClick={() => void handleDeliver("drive")}
+              className="pixel-btn bg-[#2D6A4F] px-3 py-3 font-pixel text-[10px] text-[#F5EBD6]"
+            >
+              {delivering === "drive" ? "SAVING..." : "SAVE TO DRIVE"}
+            </button>
+            <button
+              type="button"
+              disabled={delivering !== null}
+              onClick={() => void handleDeliver("kindle")}
+              className="pixel-btn bg-[#9E2A2B] px-3 py-3 font-pixel text-[10px] text-[#F5EBD6]"
+            >
+              {delivering === "kindle" ? "SENDING..." : "SEND TO KINDLE"}
+            </button>
+            <button
+              type="button"
+              disabled={delivering !== null}
+              onClick={() => void handleDeliver("both")}
+              className="pixel-btn bg-[#5A3E1B] px-3 py-3 font-pixel text-[10px] text-[#F5EBD6]"
+            >
+              {delivering === "both" ? "SENDING..." : "KINDLE + DRIVE"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

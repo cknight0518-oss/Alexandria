@@ -17,6 +17,8 @@ export interface SentBookRecord {
 export interface LibraryState {
   kindleEmail: string;
   senderWhitelisted: boolean;
+  driveFolderId?: string;
+  driveFolderName?: string;
   tastes: UserTastes;
   tbr: string[];
   sent: Record<string, SentBookRecord>;
@@ -38,12 +40,16 @@ export const PatchStateSchema = z.object({
   kindleEmail: z
     .string()
     .trim()
-    .email("Must be a valid email address")
-    .refine((v) => v.toLowerCase().endsWith("@kindle.com"), {
-      message: "Must be a valid @kindle.com address",
-    })
+    .refine(
+      (v) => v === "" || (z.string().email().safeParse(v).success && v.toLowerCase().endsWith("@kindle.com")),
+      {
+        message: "Must be a valid @kindle.com address or empty",
+      }
+    )
     .optional(),
   senderWhitelisted: z.boolean().optional(),
+  driveFolderId: z.string().trim().max(200).optional(),
+  driveFolderName: z.string().trim().max(255).optional(),
   tastes: z
     .object({
       broad: z.array(z.string().min(1).max(100)).max(10),
@@ -107,12 +113,23 @@ export function normalizeLibraryState(raw: unknown): LibraryState {
     }
   }
 
+  const driveFolderId =
+    typeof obj.driveFolderId === "string" && obj.driveFolderId.trim()
+      ? obj.driveFolderId.trim()
+      : undefined;
+  const driveFolderName =
+    typeof obj.driveFolderName === "string" && obj.driveFolderName.trim()
+      ? obj.driveFolderName.trim()
+      : undefined;
+
   return {
     kindleEmail: typeof obj.kindleEmail === "string" ? obj.kindleEmail : "",
     senderWhitelisted:
       typeof obj.senderWhitelisted === "boolean"
         ? obj.senderWhitelisted
         : false,
+    ...(driveFolderId ? { driveFolderId } : {}),
+    ...(driveFolderName ? { driveFolderName } : {}),
     tastes: {
       broad: toStringArray(rawTastes.broad),
       genres: toStringArray(rawTastes.genres),

@@ -87,6 +87,24 @@ export async function PATCH(request: NextRequest) {
           next.senderWhitelisted = patch.senderWhitelisted;
         }
 
+        if (patch.driveFolderId !== undefined) {
+          const trimmedId = patch.driveFolderId.trim();
+          if (trimmedId) {
+            next.driveFolderId = trimmedId;
+          } else {
+            delete next.driveFolderId;
+          }
+        }
+
+        if (patch.driveFolderName !== undefined) {
+          const trimmedName = patch.driveFolderName.trim();
+          if (trimmedName) {
+            next.driveFolderName = trimmedName;
+          } else {
+            delete next.driveFolderName;
+          }
+        }
+
         if (patch.tastes !== undefined) {
           next.tastes = {
             broad: Array.from(new Set(patch.tastes.broad)),

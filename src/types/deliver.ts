@@ -14,10 +14,15 @@ export const DeliverBookSchema = z.object({
     ),
 });
 
-export const DeliverSchema = z.object({
-  books: z.array(DeliverBookSchema).min(1).max(10),
-  saveToDrive: z.boolean().default(false),
-});
+export const DeliverSchema = z
+  .object({
+    books: z.array(DeliverBookSchema).min(1).max(10),
+    sendToKindle: z.boolean().default(true),
+    saveToDrive: z.boolean().default(false),
+  })
+  .refine((data) => data.sendToKindle || data.saveToDrive, {
+    message: "Select at least one delivery destination (Kindle or Google Drive).",
+  });
 
 export type DeliverBookInput = z.infer<typeof DeliverBookSchema>;
 export type DeliverInput = z.infer<typeof DeliverSchema>;
