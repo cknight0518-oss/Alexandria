@@ -1,0 +1,9 @@
+{
+  "name": "Alexandria — Private Standard Ebooks Library",
+  "short_name": "Alexandria",
+  "description": "Invite-only 8-bit RPG-themed library for sending Standard Ebooks to Kindle and Google Drive.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#120D0A",
+  "theme_color": "#120D0A"
+}

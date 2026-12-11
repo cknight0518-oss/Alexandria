@@ -1,0 +1,409 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SessionProvider, useSession } from "next-auth/react";
+import { AuthGateCard } from "@/components/AuthGateCard";
+import { BookDetailModal } from "@/components/BookDetailModal";
+import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
+import { LibraryConsole } from "@/components/LibraryConsole";
+import {
+  LibraryStateProvider,
+  useLibraryState,
+} from "@/components/LibraryStateProvider";
+import { LivingBookcase } from "@/components/LivingBookcase";
+import { SettingsModal } from "@/components/SettingsModal";
+import { TastePicker } from "@/components/TastePicker";
+import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
+import { TopHud } from "@/components/TopHud";
+import { audioEngine } from "@/lib/audio-engine";
+import { pickSurpriseBook } from "@/lib/catalog-utils";
+import type { CatalogBook } from "@/types/catalog";
+import type { UserTastes } from "@/types/state";
+
+function AlexandriaShell() {
+  const { data: session, status: sessionStatus } = useSession();
+  const { books, facets, loading: catalogLoading, error: catalogError } =
+    useCatalog();
+
+  const isAuthenticated = sessionStatus === "authenticated" && Boolean(session);
+  const isAllowed = Boolean(session?.allowed);
+  const hasRefreshError = session?.error === "RefreshTokenError";
+
+  return (
+    <LibraryStateProvider
+      autoLoad={isAuthenticated && isAllowed && !hasRefreshError}
+    >
+      <AlexandriaWorkspace
+        sessionStatus={sessionStatus}
+        isAuthenticated={isAuthenticated}
+        isAllowed={isAllowed}
+        hasRefreshError={hasRefreshError}
+        userEmail={session?.user?.email}
+        books={books}
+        facets={facets}
+        catalogLoading={catalogLoading}
+        catalogError={catalogError}
+      />
+    </LibraryStateProvider>
+  );
+}
+
+interface WorkspaceProps {
+  sessionStatus: "loading" | "authenticated" | "unauthenticated";
+  isAuthenticated: boolean;
+  isAllowed: boolean;
+  hasRefreshError: boolean;
+  userEmail?: string | null;
+  books: CatalogBook[];
+  facets: ReturnType<typeof useCatalog>["facets"];
+  catalogLoading: boolean;
+  catalogError: string | null;
+}
+
+function AlexandriaWorkspace({
+  sessionStatus,
+  isAuthenticated,
+  isAllowed,
+  hasRefreshError,
+  userEmail,
+  books,
+  facets,
+  catalogLoading,
+  catalogError,
+}: WorkspaceProps) {
+  const {
+    status: stateStatus,
+    state,
+    senderAddress,
+    error: stateError,
+    refresh,
+    patchState,
+    applyState,
+  } = useLibraryState();
+
+  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [zoomTrigger, setZoomTrigger] = useState(0);
+  const [litResultCount, setLitResultCount] = useState<number | null>(null);
+  const [spotlightMode, setSpotlightMode] = useState(false);
+  const [surpriseBuilding, setSurpriseBuilding] = useState(false);
+  const [editingTastes, setEditingTastes] = useState(false);
+  const [savingTastes, setSavingTastes] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null);
+  const [revealBook, setRevealBook] = useState<CatalogBook | null>(null);
+
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  const clearChoreographyTimers = useCallback(() => {
+    for (const t of timersRef.current) clearTimeout(t);
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    audioEngine.setEnabled(true);
+
+    // Browsers suspend AudioContext until the first user gesture; unlock automatically
+    // on the first click/tap/keypress while audioEnabled is ON.
+    const unlockAudio = () => {
+      if (audioEngine.isEnabled()) {
+        audioEngine.setEnabled(true);
+      }
+    };
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("keydown", unlockAudio, { passive: true });
+
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+      clearChoreographyTimers();
+      audioEngine.setEnabled(false);
+    };
+  }, [clearChoreographyTimers]);
+
+  const handleToggleAudio = () => {
+    const next = !audioEnabled;
+    setAudioEnabled(next);
+    audioEngine.setEnabled(next);
+    if (next) {
+      audioEngine.playClick();
+    }
+  };
+
+  // Search choreography: 0ms silky 60fps zoom -> 540ms spines illuminate
+  const handleStartSearchSequence = useCallback(
+    (resultCount: number) => {
+      clearChoreographyTimers();
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setZoomTrigger((n) => n + 1);
+
+      const t1 = setTimeout(() => {
+        setLitResultCount(resultCount);
+      }, 540);
+      timersRef.current.push(t1);
+    },
+    [clearChoreographyTimers]
+  );
+
+  const handleResetBookcase = useCallback(() => {
+    clearChoreographyTimers();
+    setSpotlightMode(false);
+    setSurpriseBuilding(false);
+    setLitResultCount(null);
+    setZoomTrigger((n) => n + 1);
+  }, [clearChoreographyTimers]);
+
+  const handleToggleTbr = useCallback(
+    async (slug: string) => {
+      if (!state) return;
+      audioEngine.playClick();
+      const action = state.tbr.includes(slug) ? "remove" : "add";
+      try {
+        await patchState({ tbrAction: { slug, action } });
+      } catch (err) {
+        console.error("[Alexandria] Failed to toggle TBR:", err);
+      }
+    },
+    [state, patchState]
+  );
+
+  const handleSaveTastes = async (tastes: UserTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ tastes });
+      setEditingTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
+
+  // Surprise Me choreography:
+  // 0ms: hide foreground + silky 8-direction zoom
+  // 640ms: single hero book spine slowly & brightly illuminates on the shelf
+  // 1900ms: erupt into the Zelda-style Legendary Chest x10 Tome Reveal!
+  const handleSurpriseMe = useCallback(() => {
+    const pick = pickSurpriseBook(books, state);
+    if (!pick) return;
+
+    clearChoreographyTimers();
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      setSelectedBook(pick);
+      return;
+    }
+
+    audioEngine.playWhoosh();
+    setSelectedBook(null);
+    setRevealBook(null);
+    setSpotlightMode(false);
+    setLitResultCount(null);
+    setSurpriseBuilding(true);
+    setZoomTrigger((n) => n + 1);
+
+    const tSpotlight = setTimeout(() => {
+      setSpotlightMode(true);
+    }, 640);
+
+    const tReveal = setTimeout(() => {
+      setRevealBook(pick);
+    }, 1900);
+
+    timersRef.current.push(tSpotlight, tReveal);
+  }, [books, state, clearChoreographyTimers]);
+
+  const handleRevealComplete = useCallback(
+    (book: CatalogBook) => {
+      clearChoreographyTimers();
+      setRevealBook(null);
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setSelectedBook(book);
+    },
+    [clearChoreographyTimers]
+  );
+
+  const hasSavedTastes = Boolean(
+    state &&
+      (state.tastes.broad.length > 0 ||
+        state.tastes.genres.length > 0 ||
+        state.tastes.moods.length > 0)
+  );
+
+  const showTastePicker =
+    isAuthenticated &&
+    isAllowed &&
+    !hasRefreshError &&
+    stateStatus === "ready" &&
+    state !== null &&
+    (!hasSavedTastes || editingTastes);
+
+  return (
+    <div className="relative min-h-screen">
+      {/* Ambient Living 8-Bit Bookcase (z-index: 1) */}
+      <LivingBookcase
+        zoomTrigger={zoomTrigger}
+        resultCount={litResultCount}
+        spotlightMode={spotlightMode}
+      />
+
+      {/* Top HUD Bar */}
+      <TopHud
+        isAuthenticated={isAuthenticated}
+        isAllowed={isAllowed && !hasRefreshError}
+        userEmail={userEmail}
+        kindleConfigured={Boolean(state?.kindleEmail)}
+        tbrCount={state?.tbr.length ?? 0}
+        sentCount={Object.keys(state?.sent ?? {}).length}
+        audioEnabled={audioEnabled}
+        onToggleAudio={handleToggleAudio}
+        onOpenSettings={() => {
+          audioEngine.playClick();
+          setSettingsOpen(true);
+        }}
+        onLogoClick={() => {
+          setEditingTastes(false);
+          setSelectedBook(null);
+        }}
+      />
+
+      {/* Foreground Interactive Layer */}
+      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8">
+        {sessionStatus === "loading" ? (
+          <div className="pixel-panel px-6 py-5 text-center">
+            <p className="font-pixel text-[10px] text-[#F4C44E]">
+              LIGHTING THE LANTERNS...
+            </p>
+          </div>
+        ) : !isAuthenticated ? (
+          <AuthGateCard
+            mode="unauthenticated"
+            catalogCount={books.length}
+          />
+        ) : !isAllowed ? (
+          <AuthGateCard
+            mode="forbidden"
+            userEmail={userEmail}
+            catalogCount={books.length}
+          />
+        ) : hasRefreshError || stateStatus === "unauthenticated" ? (
+          <AuthGateCard
+            mode="refresh_error"
+            userEmail={userEmail}
+            catalogCount={books.length}
+          />
+        ) : stateStatus === "forbidden" ? (
+          <AuthGateCard
+            mode="forbidden"
+            userEmail={userEmail}
+            catalogCount={books.length}
+          />
+        ) : stateStatus === "loading" || catalogLoading ? (
+          <div className="pixel-panel px-6 py-5 text-center">
+            <p className="font-pixel text-[10px] text-[#F4C44E]">
+              OPENING YOUR PRIVATE SHELVES...
+            </p>
+            <p className="mt-2 text-xs text-[#B8A88A]">
+              Syncing Google Drive state &amp; Standard Ebooks index
+            </p>
+          </div>
+        ) : stateStatus === "error" || catalogError || !state ? (
+          <div className="pixel-panel max-w-md p-6 text-center">
+            <p className="font-pixel text-[10px] text-[#F4C44E]">
+              ARCHIVE SYNC INTERRUPTED
+            </p>
+            <p className="mt-3 text-xs text-[#B8A88A]">
+              {stateError ?? catalogError ?? "Could not load library state."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="pixel-btn mt-4 bg-[#2A1B12] px-4 py-2 font-pixel text-[9px] text-[#F5EBD6]"
+            >
+              RETRY SYNC
+            </button>
+          </div>
+        ) : showTastePicker ? (
+          <TastePicker
+            facets={facets}
+            initialTastes={state.tastes}
+            saving={savingTastes}
+            onSave={handleSaveTastes}
+            onSkip={
+              editingTastes ? () => setEditingTastes(false) : undefined
+            }
+          />
+        ) : (
+          <div
+            className={`w-full self-start transition-opacity duration-300 ${
+              surpriseBuilding
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+            }`}
+          >
+            <LibraryConsole
+              books={books}
+              facets={facets}
+              state={state}
+              onStartSearchSequence={handleStartSearchSequence}
+              onResetBookcase={handleResetBookcase}
+              onSelectBook={(book) => {
+                audioEngine.playClick();
+                setSelectedBook(book);
+              }}
+              onToggleTbr={(slug) => void handleToggleTbr(slug)}
+              onSurpriseMe={handleSurpriseMe}
+              onEditTastes={() => {
+                audioEngine.playClick();
+                setEditingTastes(true);
+              }}
+            />
+          </div>
+        )}
+      </main>
+
+      {/* 3D Left-Hinged Tome Reveal Overlay */}
+      <TomeRevealOverlay book={revealBook} onComplete={handleRevealComplete} />
+
+      {/* Expanded Book Detail Modal */}
+      <BookDetailModal
+        key={selectedBook?.slug ?? "none"}
+        book={selectedBook}
+        inTbr={Boolean(selectedBook && state?.tbr.includes(selectedBook.slug))}
+        sentRecord={selectedBook ? state?.sent[selectedBook.slug] : undefined}
+        kindleConfigured={Boolean(state?.kindleEmail)}
+        onClose={() => setSelectedBook(null)}
+        onToggleTbr={(slug) => void handleToggleTbr(slug)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onStateUpdated={applyState}
+      />
+
+      {/* Settings Modal */}
+      {state && (
+        <SettingsModal
+          key={`${settingsOpen}-${state.kindleEmail}-${state.senderWhitelisted}`}
+          open={settingsOpen}
+          state={state}
+          senderAddress={senderAddress}
+          onClose={() => setSettingsOpen(false)}
+          onSave={patchState}
+        />
+      )}
+    </div>
+  );
+}
+
+export function AlexandriaApp() {
+  return (
+    <SessionProvider>
+      <CatalogProvider>
+        <AlexandriaShell />
+      </CatalogProvider>
+    </SessionProvider>
+  );
+}

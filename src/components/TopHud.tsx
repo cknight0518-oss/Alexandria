@@ -1,0 +1,105 @@
+"use client";
+
+import { signOut } from "next-auth/react";
+
+interface TopHudProps {
+  isAuthenticated: boolean;
+  isAllowed: boolean;
+  userEmail?: string | null;
+  kindleConfigured: boolean;
+  tbrCount: number;
+  sentCount: number;
+  audioEnabled: boolean;
+  onToggleAudio: () => void;
+  onOpenSettings: () => void;
+  onLogoClick: () => void;
+}
+
+export function TopHud({
+  isAuthenticated,
+  isAllowed,
+  userEmail,
+  kindleConfigured,
+  tbrCount,
+  sentCount,
+  audioEnabled,
+  onToggleAudio,
+  onOpenSettings,
+  onLogoClick,
+}: TopHudProps) {
+  return (
+    <header className="sticky top-0 z-30 border-b-[3px] border-[#9C7828] bg-[#18110D]">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+        <button
+          type="button"
+          onClick={onLogoClick}
+          className="group flex items-center gap-2.5 text-left focus:outline-none"
+          title="Return to Alexandria console"
+        >
+          <span className="inline-flex h-7 w-7 items-center justify-center border-2 border-[#F4C44E] bg-[#2A1B12] font-pixel text-[11px] text-[#F4C44E] shadow-[0_0_10px_rgba(244,196,78,0.28)]">
+            A
+          </span>
+          <span className="font-pixel text-xs tracking-widest text-[#F4C44E] group-hover:text-[#FFF1B8] sm:text-sm">
+            ALEXANDRIA
+          </span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAuthenticated && isAllowed && (
+            <div className="hidden items-center gap-3 border border-[#472E1E] bg-[#120D0A]/80 px-2.5 py-1 text-xs text-[#B8A88A] md:flex">
+              <span>
+                TBR:{" "}
+                <strong className="text-[#F4C44E]">{tbrCount}</strong>
+              </span>
+              <span className="text-[#472E1E]">|</span>
+              <span>
+                SENT:{" "}
+                <strong className="text-[#F5EBD6]">{sentCount}</strong>
+              </span>
+            </div>
+          )}
+
+          {isAuthenticated && isAllowed && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="pixel-btn relative bg-[#2A1B12] px-2.5 py-1.5 font-pixel text-[9px] text-[#F5EBD6] sm:text-[10px]"
+            >
+              ⚙ KINDLE / DRIVE
+              {!kindleConfigured && (
+                <span
+                  title="Kindle email not configured yet"
+                  className="ml-1.5 inline-block h-2 w-2 rounded-full bg-[#F4C44E]"
+                />
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onToggleAudio}
+            className={`pixel-btn px-2.5 py-1.5 font-pixel text-[9px] sm:text-[10px] ${
+              audioEnabled
+                ? "bg-[#2D6A4F] text-[#F5EBD6]"
+                : "bg-[#2A1B12] text-[#B8A88A]"
+            }`}
+            aria-pressed={audioEnabled}
+          >
+            ♪ AUDIO: {audioEnabled ? "ON" : "OFF"}
+          </button>
+
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => void signOut({ callbackUrl: "/" })}
+              title={userEmail ? `Sign out (${userEmail})` : "Sign out"}
+              className="pixel-btn bg-[#1C120B] px-2 py-1.5 font-pixel text-[9px] text-[#B8A88A] hover:text-[#F5EBD6]"
+            >
+              EXIT
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

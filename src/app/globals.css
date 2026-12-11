@@ -1,0 +1,344 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #120D0A;
+  --wood-dark: #2A1B12;
+  --wood-mid: #472E1E;
+  --panel-bg: rgba(24, 17, 13, 0.92);
+  --gold-bright: #F4C44E;
+  --gold-dim: #9C7828;
+  --parchment: #F5EBD6;
+  --parchment-muted: #B8A88A;
+  --crimson-btn: #9E2A2B;
+  --emerald-btn: #2D6A4F;
+}
+
+@theme inline {
+  --font-pixel: var(--font-pixel), "Press Start 2P", monospace;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+.font-pixel {
+  font-family: var(--font-pixel), "Press Start 2P", monospace;
+}
+
+.font-mono {
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp 8-bit RPG panel border */
+.pixel-panel {
+  background: var(--panel-bg);
+  border: 3px solid var(--gold-dim);
+  box-shadow:
+    inset 0 0 0 2px #1a110b,
+    0 0 0 2px #0a0604,
+    0 12px 32px rgba(0, 0, 0, 0.7);
+}
+
+.pixel-btn {
+  border: 2px solid var(--gold-dim);
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 90ms ease, filter 120ms ease, border-color 120ms ease;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  border-color: var(--gold-bright);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.pixel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Flickering candle sconces */
+@keyframes candleFlicker {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1) translateY(0);
+  }
+  25% {
+    opacity: 0.78;
+    transform: scale(0.96, 1.05) translateY(-1px);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04, 0.97) translateY(0);
+  }
+  75% {
+    opacity: 0.84;
+    transform: scale(0.98, 1.03) translateY(-0.5px);
+  }
+}
+
+.animate-candle {
+  animation: candleFlicker 2.4s ease-in-out infinite;
+}
+
+/* Drifting pixel dust motes */
+@keyframes dustFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(28px, -70px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-dust {
+  animation: dustFloat var(--dust-duration, 14s) linear infinite;
+  animation-delay: var(--dust-delay, 0s);
+}
+
+/* Idle blinking pixel cat */
+@keyframes catBlink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.animate-cat-blink {
+  transform-origin: center;
+  animation: catBlink 4.8s ease-in-out infinite;
+}
+
+/* Shelf-emerging staggered card entrance */
+@keyframes shelfEmerge {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-shelf-emerge {
+  opacity: 0;
+  animation: shelfEmerge 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 3D Left-Hinged Legendary Tome Reveal (Zelda Chest x10) */
+.tome-scene {
+  perspective: 1400px;
+}
+
+@keyframes tomeLegendaryRise {
+  0% {
+    opacity: 0;
+    transform: translateY(110px) scale(0.45) rotate(-4deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(12px) scale(0.92) rotate(0deg);
+  }
+  26% { transform: translate(-4px, 8px) scale(0.96) rotate(-1.5deg); }
+  30% { transform: translate(5px, 6px) scale(0.99) rotate(1.5deg); }
+  34% { transform: translate(-6px, 4px) scale(1.02) rotate(-2deg); }
+  38% { transform: translate(6px, 2px) scale(1.05) rotate(2deg); }
+  42% { transform: translate(-7px, 0px) scale(1.08) rotate(-2.5deg); }
+  46% { transform: translate(7px, -2px) scale(1.11) rotate(2.5deg); }
+  50% { transform: translate(0px, -14px) scale(1.22) rotate(0deg); }
+  65% { transform: translate(0px, -4px) scale(1.12) rotate(0deg); }
+  100% {
+    opacity: 1;
+    transform: translate(0px, -8px) scale(1.14) rotate(0deg);
+  }
+}
+
+.animate-tome-levitate {
+  animation: tomeLegendaryRise 2900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tomeCoverSwing {
+  0%, 44% {
+    transform: rotateY(0deg);
+  }
+  62% {
+    transform: rotateY(-168deg);
+  }
+  100% {
+    transform: rotateY(-160deg);
+  }
+}
+
+.animate-tome-cover {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: tomeCoverSwing 2900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes legendaryFlash {
+  0%, 43% {
+    opacity: 0;
+  }
+  49% {
+    opacity: 0.92;
+  }
+  62% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-legendary-flash {
+  animation: legendaryFlash 2900ms ease-out forwards;
+}
+
+@keyframes sunburstSpin {
+  0%, 42% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+  }
+  52% {
+    opacity: 0.9;
+    transform: scale(1.25) rotate(45deg);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(1.4) rotate(165deg);
+  }
+}
+
+.animate-sunburst {
+  animation: sunburstSpin 3100ms ease-out forwards;
+}
+
+@keyframes shockwaveRing {
+  0%, 44% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  50% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+.animate-shockwave {
+  animation: shockwaveRing 2900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes legendaryBanner {
+  0%, 52% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.85);
+  }
+  66% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-legendary-banner {
+  opacity: 0;
+  animation: legendaryBanner 2900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sparklePop {
+  0%, 42% {
+    opacity: 0;
+    transform: scale(0) translate(0, 0) rotate(0deg);
+  }
+  54% {
+    opacity: 1;
+    transform: scale(1.4) translate(var(--sx, 0px), var(--sy, 0px)) rotate(90deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.25) translate(calc(var(--sx, 0px) * 2.1), calc(var(--sy, 0px) * 2.1)) rotate(220deg);
+  }
+}
+
+.animate-sparkle {
+  animation: sparklePop 2800ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Dramatic motion blur streaks during 8-direction ladder zoom */
+@keyframes zoomStreak {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  25% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+.animate-zoom-streak {
+  animation: zoomStreak 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom subtle scrollbars for pixel panels */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #1a110b;
+}
+::-webkit-scrollbar-thumb {
+  background: #472E1E;
+  border: 1px solid #9C7828;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9C7828;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-candle,
+  .animate-dust,
+  .animate-cat-blink,
+  .animate-shelf-emerge,
+  .animate-tome-levitate,
+  .animate-tome-cover,
+  .animate-legendary-flash,
+  .animate-sunburst,
+  .animate-shockwave,
+  .animate-legendary-banner,
+  .animate-sparkle,
+  .animate-zoom-streak {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
