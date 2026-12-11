@@ -20,6 +20,20 @@ export const metadata: Metadata = {
   description:
     "Invite-only 8-bit RPG-themed private library for Standard Ebooks with one-tap Kindle and Google Drive delivery.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Alexandria",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
