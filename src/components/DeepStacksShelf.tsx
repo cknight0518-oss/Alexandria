@@ -18,6 +18,8 @@ interface DeepStacksShelfProps {
   standardBooks: CatalogBook[];
   state: LibraryState;
   kindleConfigured: boolean;
+  onStartSearchSequence: (resultCount: number) => void;
+  onResetBookcase: () => void;
   onToggleTbr: (slug: string) => void;
   onOpenSettings: () => void;
   onStateUpdated: (nextState: LibraryState) => void;
@@ -50,6 +52,8 @@ export function DeepStacksShelf({
   standardBooks,
   state,
   kindleConfigured,
+  onStartSearchSequence,
+  onResetBookcase,
   onToggleTbr,
   onOpenSettings,
   onStateUpdated,
@@ -59,10 +63,14 @@ export function DeepStacksShelf({
 
   const [query, setQuery] = useState("");
   const [activeTopic, setActiveTopic] = useState("");
+  const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<GutenbergSearchResponse | null>(null);
+  const [recessing, setRecessing] = useState(false);
+  const [cardsRevealed, setCardsRevealed] = useState(false);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [selectedBook, setSelectedBook] = useState<GutenbergBook | null>(null);
   const [delivering, setDelivering] = useState<"kindle" | "drive" | "both" | null>(
@@ -88,12 +96,34 @@ export function DeepStacksShelf({
   const tbrSet = useMemo(() => new Set(state.tbr), [state.tbr]);
 
   const fetchGutenberg = useCallback(
-    async (searchQuery: string, topic: string, pageNum: number) => {
+    async (
+      searchQuery: string,
+      topic: string,
+      pageNum: number,
+      triggerChoreography = true
+    ) => {
       if (searchAbortRef.current) {
         searchAbortRef.current.abort();
       }
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+
       const controller = new AbortController();
       searchAbortRef.current = controller;
+
+      const labelParts: string[] = [];
+      if (searchQuery.trim()) labelParts.push(searchQuery.trim());
+      if (topic) labelParts.push(topic);
+      setActiveLabel(labelParts.length > 0 ? labelParts.join(" · ") : "Popular Deep Stacks");
+
+      if (triggerChoreography) {
+        audioEngine.playWhoosh();
+        setRecessing(false);
+        setCardsRevealed(false);
+        onStartSearchSequence(24);
+      }
 
       setLoading(true);
       setError(null);
@@ -118,7 +148,24 @@ export function DeepStacksShelf({
               "Failed to search Project Gutenberg."
           );
         }
-        setData(body as GutenbergSearchResponse);
+        const parsed = body as GutenbergSearchResponse;
+        setData(parsed);
+
+        if (triggerChoreography) {
+          onStartSearchSequence(parsed.books.length);
+          const prefersReduced =
+            typeof window !== "undefined" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (prefersReduced) {
+            setCardsRevealed(true);
+          } else {
+            revealTimerRef.current = setTimeout(() => {
+              setCardsRevealed(true);
+            }, 950);
+          }
+        } else {
+          setCardsRevealed(true);
+        }
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
           return;
@@ -128,19 +175,22 @@ export function DeepStacksShelf({
             ? err.message
             : "Could not reach Project Gutenberg."
         );
+        setCardsRevealed(true);
       } finally {
         if (searchAbortRef.current === controller) {
           setLoading(false);
         }
       }
     },
-    []
+    [onStartSearchSequence]
   );
 
-  // Initial popular browse on entering Deep Stacks
   useEffect(() => {
-    void fetchGutenberg("", "", 1);
-  }, [fetchGutenberg]);
+    return () => {
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
 
   // Cached on-demand LibriVox match check when opening a Deep Stacks book modal
   useEffect(() => {
@@ -179,17 +229,32 @@ export function DeepStacksShelf({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    audioEngine.playClick();
     setPage(1);
-    void fetchGutenberg(query, activeTopic, 1);
+    void fetchGutenberg(query, activeTopic, 1, true);
   };
 
   const handleTopicClick = (topic: string) => {
-    audioEngine.playClick();
     const nextTopic = activeTopic === topic ? "" : topic;
     setActiveTopic(nextTopic);
     setPage(1);
-    void fetchGutenberg(query, nextTopic, 1);
+    void fetchGutenberg(query, nextTopic, 1, true);
+  };
+
+  const handleSearchAgain = () => {
+    if (revealTimerRef.current) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    audioEngine.playClick();
+    setRecessing(true);
+    setTimeout(() => {
+      setActiveLabel(null);
+      setData(null);
+      setError(null);
+      setCardsRevealed(false);
+      setRecessing(false);
+      onResetBookcase();
+    }, 200);
   };
 
   const handleDeliver = async (mode: "kindle" | "drive" | "both") => {
@@ -277,110 +342,161 @@ export function DeepStacksShelf({
   const folderLabel =
     state.wingFolders?.books?.name || state.driveFolderName || "Books";
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
-      {/* Search Bar & Topics */}
-      <section className="pixel-panel mx-auto w-full max-w-3xl p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="font-pixel text-[9px] text-[#F4C44E]">
-              PROJECT GUTENBERG · 70,000+ PUBLIC-DOMAIN VOLUMES
-            </p>
-            <h2 className="mt-1 font-pixel text-xs text-[#F5EBD6]">
-              THE DEEP STACKS
-            </h2>
-          </div>
-          {data && (
-            <span className="text-xs text-[#B8A88A]">
-              {data.count.toLocaleString()} matching works
-            </span>
-          )}
-        </div>
+  // Expanded Deep Stacks Vault Search Console (mirrors Curated Collection)
+  if (!activeLabel) {
+    return (
+      <section className="pixel-panel mx-auto w-full max-w-2xl border-[#3F6B80] bg-[#0B121B]/92 p-5 sm:p-7">
+        <p className="font-pixel text-[9px] text-[#67D4E8]">
+          SUBTERRANEAN VAULTS · 70,000+ PROJECT GUTENBERG VOLUMES
+        </p>
+        <h2 className="mt-1.5 font-pixel text-xs text-[#F5EBD6] sm:text-sm">
+          SEARCH THE DEEP STACKS
+        </h2>
+        <p className="mt-1.5 text-xs text-[#9BB6C4]">
+          Every volume down here is bound in a dusty antique cover and ready for Kindle or Drive.
+        </p>
 
         <form
           onSubmit={handleSearchSubmit}
-          className="mt-3 flex flex-col gap-2 sm:flex-row"
+          className="mt-4 flex flex-col gap-2.5 sm:flex-row"
         >
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 70,000+ Deep Stacks titles or authors..."
-            className="flex-1 border-2 border-[#9C7828] bg-[#120D0A] px-3 py-2 text-sm text-[#F5EBD6] placeholder-[#B8A88A]/55 focus:border-[#F4C44E] focus:outline-none"
+            placeholder="Search title, author, or subject (e.g. Hemingway, Verne, Poe)..."
+            className="flex-1 border-2 border-[#3F6B80] bg-[#070B12] px-3.5 py-2.5 text-sm text-[#F5EBD6] placeholder-[#9BB6C4]/55 focus:border-[#67D4E8] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading}
-            className="pixel-btn bg-[#9E2A2B] px-4 py-2 font-pixel text-[9px] text-[#F5EBD6]"
+            className="pixel-btn border-[#67D4E8] bg-[#163647] px-5 py-2.5 font-pixel text-[10px] text-[#DCF8FF]"
           >
-            {loading ? "SEARCHING..." : "SEARCH STACKS"}
+            SEARCH VAULTS
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {QUICK_TOPICS.map((topic) => {
-            const active = activeTopic === topic;
-            return (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setActiveTopic("");
+              setPage(1);
+              void fetchGutenberg("", "", 1, true);
+            }}
+            className="pixel-btn border-[#3F6B80] bg-[#122433] px-4 py-2 font-pixel text-[9px] text-[#67D4E8]"
+          >
+            🏛️ BROWSE POPULAR STACKS
+          </button>
+        </div>
+
+        <div className="mt-5 border-t border-[#1C2A3A] pt-4">
+          <p className="font-pixel text-[8px] text-[#9BB6C4]">VAULT TOPICS</p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {QUICK_TOPICS.map((topic) => (
               <button
                 key={topic}
                 type="button"
                 onClick={() => handleTopicClick(topic)}
-                className={`border px-2.5 py-1 text-xs transition-colors ${
-                  active
-                    ? "border-[#F4C44E] bg-[#472E1E] text-[#F4C44E]"
-                    : "border-[#472E1E] bg-[#1C120B] text-[#F5EBD6] hover:border-[#F4C44E] hover:text-[#F4C44E]"
-                }`}
+                className="border border-[#2A4254] bg-[#0E1924] px-2.5 py-1 text-xs text-[#DCF8FF] transition-colors hover:border-[#67D4E8] hover:text-[#67D4E8]"
               >
-                {active ? `✓ ${topic}` : topic}
+                {topic}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </section>
+    );
+  }
 
-      {/* Error / Loading / Results Grid */}
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      {/* Slim Collapsed Vault Pill Bar */}
+      <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 border-[#3F6B80] bg-[#0B121B]/92 px-4 py-2.5">
+        <p className="text-xs text-[#F5EBD6] sm:text-sm">
+          {loading ? (
+            <span className="text-[#67D4E8]">Searching the Deep Stacks…</span>
+          ) : (
+            <>
+              Showing{" "}
+              <strong className="text-[#67D4E8]">
+                {(data?.books.length ?? 0).toLocaleString()}
+              </strong>{" "}
+              vault {data?.books.length === 1 ? "volume" : "volumes"} for{" "}
+              <span className="text-[#67D4E8]">&lsquo;{activeLabel}&rsquo;</span>{" "}
+              (Page {page})
+            </>
+          )}
+        </p>
+
+        <button
+          type="button"
+          onClick={handleSearchAgain}
+          className="pixel-btn border-[#3F6B80] bg-[#122433] px-3 py-1.5 font-pixel text-[9px] text-[#DCF8FF]"
+        >
+          🔍 SEARCH AGAIN
+        </button>
+      </div>
+
+      {/* Error / Illuminating / Results Grid */}
       {error ? (
-        <div className="pixel-panel mx-auto max-w-md p-6 text-center">
-          <p className="font-pixel text-[10px] text-[#F4C44E]">
+        <div className="pixel-panel mx-auto max-w-md border-[#3F6B80] bg-[#0B121B]/92 p-6 text-center">
+          <p className="font-pixel text-[10px] text-[#67D4E8]">
             DEEP STACKS TEMPORARILY UNAVAILABLE
           </p>
-          <p className="mt-2 text-xs text-[#B8A88A]">{error}</p>
+          <p className="mt-2 text-xs text-[#9BB6C4]">{error}</p>
           <button
             type="button"
-            onClick={() => void fetchGutenberg(query, activeTopic, page)}
-            className="pixel-btn mt-4 bg-[#2A1B12] px-4 py-2 font-pixel text-[9px] text-[#F5EBD6]"
+            onClick={() => void fetchGutenberg(query, activeTopic, page, true)}
+            className="pixel-btn mt-4 border-[#3F6B80] bg-[#122433] px-4 py-2 font-pixel text-[9px] text-[#DCF8FF]"
           >
             RETRY
           </button>
         </div>
-      ) : loading && !data ? (
+      ) : !cardsRevealed || (loading && !data) ? (
         <div className="flex min-h-[220px] items-center justify-center">
-          <p className="border border-[#9C7828]/80 bg-[#18110D]/85 px-4 py-2 font-pixel text-[9px] text-[#F4C44E]">
-            DESCENDING INTO THE DEEP STACKS...
+          <p className="border border-[#67D4E8]/80 bg-[#0B121B]/88 px-4 py-2 font-pixel text-[9px] tracking-wider text-[#67D4E8]">
+            ILLUMINATING THE DEEP VAULTS...
           </p>
         </div>
       ) : data && data.books.length === 0 ? (
-        <div className="pixel-panel mx-auto max-w-md p-6 text-center">
-          <p className="font-pixel text-[10px] text-[#F4C44E]">NO VOLUMES FOUND</p>
-          <p className="mt-2 text-xs text-[#B8A88A]">
+        <div className="pixel-panel mx-auto max-w-md border-[#3F6B80] bg-[#0B121B]/92 p-6 text-center">
+          <p className="font-pixel text-[10px] text-[#67D4E8]">NO VOLUMES FOUND</p>
+          <p className="mt-2 text-xs text-[#9BB6C4]">
             Try a different author, keyword, or topic.
           </p>
+          <button
+            type="button"
+            onClick={handleSearchAgain}
+            className="pixel-btn mt-4 border-[#3F6B80] bg-[#122433] px-4 py-2 font-pixel text-[9px] text-[#DCF8FF]"
+          >
+            SEARCH AGAIN
+          </button>
         </div>
       ) : (
         data && (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {data.books.map((book) => {
+              {data.books.map((book, idx) => {
                 const curatedMatch = standardLookup.get(
                   normalizeKey(book.title, book.author)
                 );
                 const inTbr = tbrSet.has(book.slug);
                 const sentRecord = state.sent[book.slug];
+                const staggerMs = Math.min(idx, 18) * 32;
 
                 return (
                   <article
                     key={book.slug}
-                    className="pixel-panel group relative flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-[#F4C44E]"
+                    className={`pixel-panel group relative flex flex-col overflow-hidden border-[#3F6B80]/90 bg-[#0B121B]/92 transition-all duration-200 hover:-translate-y-1 hover:border-[#67D4E8] ${
+                      recessing
+                        ? "translate-y-4 scale-95 opacity-0"
+                        : "animate-shelf-emerge"
+                    }`}
+                    style={{
+                      animationDelay: recessing ? "0ms" : `${staggerMs}ms`,
+                    }}
                   >
                     <button
                       type="button"

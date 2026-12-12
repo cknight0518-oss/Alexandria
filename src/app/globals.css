@@ -308,6 +308,67 @@
   animation: zoomStreak 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Vertical floor transition animations (dive down to Deep Stacks / fly up to Loft) */
+@keyframes floorDiveDown {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(0, 140px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes floorFlyUp {
+  0% {
+    opacity: 0.25;
+    transform: translate3d(0, -140px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-floor-down {
+  animation: floorDiveDown 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-floor-up {
+  animation: floorFlyUp 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes starTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-star {
+  animation: starTwinkle var(--star-dur, 3.2s) ease-in-out infinite;
+  animation-delay: var(--star-delay, 0s);
+}
+
+@keyframes cloudDrift {
+  0% {
+    transform: translate3d(-40px, 0, 0);
+  }
+  50% {
+    transform: translate3d(40px, 0, 0);
+  }
+  100% {
+    transform: translate3d(-40px, 0, 0);
+  }
+}
+
+.animate-cloud {
+  animation: cloudDrift 28s ease-in-out infinite;
+}
+
 /* Custom subtle scrollbars for pixel panels */
 ::-webkit-scrollbar {
   width: 8px;

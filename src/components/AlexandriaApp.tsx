@@ -11,7 +11,10 @@ import {
   LibraryStateProvider,
   useLibraryState,
 } from "@/components/LibraryStateProvider";
-import { LivingBookcase } from "@/components/LivingBookcase";
+import {
+  LivingBookcase,
+  type ReadingRoomFloor,
+} from "@/components/LivingBookcase";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TastePicker } from "@/components/TastePicker";
 import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
@@ -92,6 +95,8 @@ function AlexandriaWorkspace({
   } = useLibraryState();
 
   const [audioEnabled, setAudioEnabled] = useState(true);
+  const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
+  const [vistaMode, setVistaMode] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(0);
   const [litResultCount, setLitResultCount] = useState<number | null>(null);
   const [spotlightMode, setSpotlightMode] = useState(false);
@@ -152,6 +157,19 @@ function AlexandriaWorkspace({
         setLitResultCount(resultCount);
       }, 540);
       timersRef.current.push(t1);
+    },
+    [clearChoreographyTimers]
+  );
+
+  const handleChangeFloor = useCallback(
+    (nextFloor: ReadingRoomFloor) => {
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setVistaMode(false);
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setFloor(nextFloor);
     },
     [clearChoreographyTimers]
   );
@@ -255,35 +273,65 @@ function AlexandriaWorkspace({
 
   return (
     <div className="relative min-h-screen">
-      {/* Ambient Living 8-Bit Bookcase (z-index: 1) */}
+      {/* Ambient 3-Story Living Reading Room (z-index: 1) */}
       <LivingBookcase
+        floor={floor}
+        vistaMode={vistaMode}
         zoomTrigger={zoomTrigger}
         resultCount={litResultCount}
         spotlightMode={spotlightMode}
       />
 
+      {/* Vista Mode Exit Pill */}
+      {vistaMode && (
+        <div className="fixed left-4 top-4 z-40">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setVistaMode(false);
+            }}
+            className="pixel-btn bg-[#1E1019]/90 px-3.5 py-2 font-pixel text-[9px] text-[#F4C44E] shadow-[0_4px_20px_rgba(0,0,0,0.75)]"
+          >
+            ← RETURN TO LOFT
+          </button>
+        </div>
+      )}
+
       {/* Top HUD Bar */}
-      <TopHud
-        isAuthenticated={isAuthenticated}
-        isAllowed={isAllowed && !hasRefreshError}
-        userEmail={userEmail}
-        kindleConfigured={Boolean(state?.kindleEmail)}
-        tbrCount={state?.tbr.length ?? 0}
-        sentCount={Object.keys(state?.sent ?? {}).length}
-        audioEnabled={audioEnabled}
-        onToggleAudio={handleToggleAudio}
-        onOpenSettings={() => {
-          audioEngine.playClick();
-          setSettingsOpen(true);
-        }}
-        onLogoClick={() => {
-          setEditingTastes(false);
-          setSelectedBook(null);
-        }}
-      />
+      <div
+        className={`transition-opacity duration-500 ${
+          vistaMode ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      >
+        <TopHud
+          isAuthenticated={isAuthenticated}
+          isAllowed={isAllowed && !hasRefreshError}
+          userEmail={userEmail}
+          kindleConfigured={Boolean(state?.kindleEmail)}
+          tbrCount={state?.tbr.length ?? 0}
+          sentCount={Object.keys(state?.sent ?? {}).length}
+          audioEnabled={audioEnabled}
+          onToggleAudio={handleToggleAudio}
+          onOpenSettings={() => {
+            audioEngine.playClick();
+            setSettingsOpen(true);
+          }}
+          onLogoClick={() => {
+            setEditingTastes(false);
+            setSelectedBook(null);
+            setVistaMode(false);
+            setFloor("curated");
+          }}
+        />
+      </div>
 
       {/* Foreground Interactive Layer */}
-      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8">
+      <main
+        className={`relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8 transition-opacity duration-500 ${
+          vistaMode ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      >
         {sessionStatus === "loading" ? (
           <div className="pixel-panel px-6 py-5 text-center">
             <p className="font-pixel text-[10px] text-[#F4C44E]">
@@ -357,6 +405,9 @@ function AlexandriaWorkspace({
             }`}
           >
             <LibraryConsole
+              floor={floor}
+              onChangeFloor={handleChangeFloor}
+              onEnterVista={() => setVistaMode(true)}
               books={books}
               librivoxMatches={librivoxMatches}
               facets={facets}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { audioEngine } from "@/lib/audio-engine";
 import type {
@@ -26,105 +26,197 @@ function formatChapterDuration(secs: number): string {
   return `${mins}:${String(rem).padStart(2, "0")}`;
 }
 
-export function AudiobooksShelf() {
+interface AudiobooksShelfProps {
+  onStartSearchSequence: (resultCount: number) => void;
+  onResetBookcase: () => void;
+  onEnterVista: () => void;
+}
+
+export function AudiobooksShelf({
+  onStartSearchSequence,
+  onResetBookcase,
+  onEnterVista,
+}: AudiobooksShelfProps) {
   const { playTrack, currentTrack, isPlaying } = useAudioPlayer();
 
   const [query, setQuery] = useState("");
+  const [activeLabel, setActiveLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [audiobooks, setAudiobooks] = useState<LibriVoxAudiobook[]>([]);
   const [selected, setSelected] = useState<LibriVoxAudiobook | null>(null);
   const [showListenHelp, setShowListenHelp] = useState(false);
 
-  const searchLibriVox = useCallback(async (q: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ limit: "24" });
-      if (q.trim()) params.set("q", q.trim());
+  const searchLibriVox = useCallback(
+    async (q: string) => {
+      audioEngine.playWhoosh();
+      setActiveLabel(q.trim() || "Featured Audiobooks");
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({ limit: "24" });
+        if (q.trim()) params.set("q", q.trim());
 
-      const res = await fetch(
-        `/api/v2/literature/librivox?${params.toString()}`,
-        { credentials: "same-origin" }
-      );
-      const body = (await res.json().catch(() => null)) as
-        | LibriVoxSearchResponse
-        | { error?: { message?: string } }
-        | null;
-
-      if (!res.ok) {
-        throw new Error(
-          (body && "error" in body ? body.error?.message : undefined) ??
-            "Failed to search LibriVox."
+        const res = await fetch(
+          `/api/v2/literature/librivox?${params.toString()}`,
+          { credentials: "same-origin" }
         );
-      }
-      setAudiobooks((body as LibriVoxSearchResponse).audiobooks ?? []);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not reach LibriVox."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        const body = (await res.json().catch(() => null)) as
+          | LibriVoxSearchResponse
+          | { error?: { message?: string } }
+          | null;
 
-  useEffect(() => {
-    void searchLibriVox("");
-  }, [searchLibriVox]);
+        if (!res.ok) {
+          throw new Error(
+            (body && "error" in body ? body.error?.message : undefined) ??
+              "Failed to search LibriVox."
+          );
+        }
+        const list = (body as LibriVoxSearchResponse).audiobooks ?? [];
+        setAudiobooks(list);
+        onStartSearchSequence(list.length);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not reach LibriVox."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onStartSearchSequence]
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    audioEngine.playClick();
     void searchLibriVox(query);
   };
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
-      <section className="pixel-panel mx-auto w-full max-w-3xl p-4 sm:p-5">
-        <p className="font-pixel text-[9px] text-[#F4C44E]">
-          LIBRIVOX · 20,000+ PUBLIC-DOMAIN AUDIOBOOKS
-        </p>
-        <h2 className="mt-1 font-pixel text-xs text-[#F5EBD6]">
-          AUDIOBOOK LISTENING ROOM
-        </h2>
+  const handleSearchAgain = () => {
+    audioEngine.playClick();
+    setActiveLabel(null);
+    setAudiobooks([]);
+    setError(null);
+    onResetBookcase();
+  };
+
+  if (!activeLabel) {
+    return (
+      <section className="pixel-panel mx-auto w-full max-w-2xl border-[#9C7828] bg-[#1E1019]/90 p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-pixel text-[9px] text-[#F4C44E]">
+              UPPER LISTENING LOFT · 20,000+ LIBRIVOX AUDIOBOOKS
+            </p>
+            <h2 className="mt-1.5 font-pixel text-xs text-[#F5EBD6] sm:text-sm">
+              SEARCH THE LISTENING LOFT
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              onEnterVista();
+            }}
+            className="pixel-btn bg-[#2C1622] px-3 py-1.5 font-pixel text-[8px] text-[#F4C44E]"
+          >
+            🪟 VIEW VISTA
+          </button>
+        </div>
 
         <form
           onSubmit={handleSubmit}
-          className="mt-3 flex flex-col gap-2 sm:flex-row"
+          className="mt-4 flex flex-col gap-2.5 sm:flex-row"
         >
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search audiobook title or author (e.g. Dracula, Poe, Austen)..."
-            className="flex-1 border-2 border-[#9C7828] bg-[#120D0A] px-3 py-2 text-sm text-[#F5EBD6] placeholder-[#B8A88A]/55 focus:border-[#F4C44E] focus:outline-none"
+            className="flex-1 border-2 border-[#9C7828] bg-[#140A10] px-3.5 py-2.5 text-sm text-[#F5EBD6] placeholder-[#B8A88A]/55 focus:border-[#F4C44E] focus:outline-none"
           />
           <button
             type="submit"
             disabled={loading}
-            className="pixel-btn bg-[#9E2A2B] px-4 py-2 font-pixel text-[9px] text-[#F5EBD6]"
+            className="pixel-btn bg-[#9E2A2B] px-5 py-2.5 font-pixel text-[10px] text-[#F5EBD6]"
           >
-            {loading ? "SEARCHING..." : "SEARCH AUDIO"}
+            SEARCH AUDIO
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {QUICK_AUDIO_SEARCHES.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => {
-                audioEngine.playClick();
-                setQuery(chip);
-                void searchLibriVox(chip);
-              }}
-              className="border border-[#472E1E] bg-[#1C120B] px-2.5 py-1 text-xs text-[#F5EBD6] hover:border-[#F4C44E] hover:text-[#F4C44E]"
-            >
-              {chip}
-            </button>
-          ))}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              void searchLibriVox("");
+            }}
+            className="pixel-btn bg-[#3A1D2B] px-4 py-2 font-pixel text-[9px] text-[#F4C44E]"
+          >
+            🎧 BROWSE RECENT RECORDINGS
+          </button>
+        </div>
+
+        <div className="mt-5 border-t border-[#4A2535] pt-4">
+          <p className="font-pixel text-[8px] text-[#B8A88A]">CLASSIC LISTENS</p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {QUICK_AUDIO_SEARCHES.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  setQuery(chip);
+                  void searchLibriVox(chip);
+                }}
+                className="border border-[#4A2535] bg-[#1B0E16] px-2.5 py-1 text-xs text-[#F5EBD6] hover:border-[#F4C44E] hover:text-[#F4C44E]"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-5">
+      {/* Slim Collapsed Loft Pill Bar */}
+      <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 bg-[#1E1019]/92 px-4 py-2.5">
+        <p className="text-xs text-[#F5EBD6] sm:text-sm">
+          {loading ? (
+            <span className="text-[#F4C44E]">Winding the gramophone…</span>
+          ) : (
+            <>
+              Showing{" "}
+              <strong className="text-[#F4C44E]">
+                {audiobooks.length.toLocaleString()}
+              </strong>{" "}
+              {audiobooks.length === 1 ? "audiobook" : "audiobooks"} for{" "}
+              <span className="text-[#F4C44E]">&lsquo;{activeLabel}&rsquo;</span>
+            </>
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              onEnterVista();
+            }}
+            className="pixel-btn bg-[#3A1D2B] px-3 py-1.5 font-pixel text-[9px] text-[#F4C44E]"
+          >
+            🪟 VIEW VISTA
+          </button>
+          <button
+            type="button"
+            onClick={handleSearchAgain}
+            className="pixel-btn bg-[#2A1B12] px-3 py-1.5 font-pixel text-[9px] text-[#F5EBD6]"
+          >
+            🔍 SEARCH AGAIN
+          </button>
+        </div>
+      </div>
 
       {error ? (
         <div className="pixel-panel mx-auto max-w-md p-6 text-center">
@@ -288,24 +380,47 @@ export function AudiobooksShelf() {
             {/* Primary Download & Preview Actions */}
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-[#472E1E] pt-4">
               {selected.previewStreamUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    playTrack({
-                      id: selected.slug,
-                      title: selected.title,
-                      subtitle: `${selected.author} · Ch. 1 Preview`,
-                      src: selected.previewStreamUrl!,
-                      kind: "audiobook",
-                      onJumpToItem: () => setSelected(selected),
-                    })
-                  }
-                  className="pixel-btn bg-[#472E1E] px-4 py-2.5 font-pixel text-[9px] text-[#F4C44E]"
-                >
-                  {currentTrack?.id === selected.slug && isPlaying
-                    ? "❚❚ PAUSE PREVIEW"
-                    : "▶ PREVIEW CHAPTER 1"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      playTrack({
+                        id: selected.slug,
+                        title: selected.title,
+                        subtitle: `${selected.author} · Ch. 1 Preview`,
+                        src: selected.previewStreamUrl!,
+                        kind: "audiobook",
+                        onJumpToItem: () => setSelected(selected),
+                      })
+                    }
+                    className="pixel-btn bg-[#472E1E] px-4 py-2.5 font-pixel text-[9px] text-[#F4C44E]"
+                  >
+                    {currentTrack?.id === selected.slug && isPlaying
+                      ? "❚❚ PAUSE PREVIEW"
+                      : "▶ PREVIEW CHAPTER 1"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (currentTrack?.id !== selected.slug || !isPlaying) {
+                        playTrack({
+                          id: selected.slug,
+                          title: selected.title,
+                          subtitle: `${selected.author} · Ch. 1 Preview`,
+                          src: selected.previewStreamUrl!,
+                          kind: "audiobook",
+                          onJumpToItem: () => setSelected(selected),
+                        });
+                      }
+                      setSelected(null);
+                      onEnterVista();
+                    }}
+                    className="pixel-btn bg-[#3A1D2B] px-4 py-2.5 font-pixel text-[9px] text-[#F4C44E]"
+                  >
+                    🪟 LISTEN IN VISTA
+                  </button>
+                </>
               )}
 
               {selected.zipUrl && (
