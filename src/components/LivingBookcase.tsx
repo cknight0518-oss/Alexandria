@@ -66,8 +66,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-const SHELF_ROWS = 12;
-const SPINES_PER_ROW = 68;
+const SHELF_ROWS = 9;
+const SPINES_PER_ROW = 76;
 
 function generateShelves(): SpineSpec[][] {
   const rand = seededRandom(42019);
@@ -82,8 +82,8 @@ function generateShelves(): SpineSpec[][] {
         id: id++,
         row: r,
         col: c,
-        width: 24 + Math.floor(rand() * 20),
-        heightPct: 68 + Math.floor(rand() * 26),
+        width: 20 + Math.floor(rand() * 17),
+        heightPct: 74 + Math.floor(rand() * 21),
         color: swatch.color,
         deepColor: swatch.deepColor,
         accent: swatch.accent,
@@ -101,7 +101,7 @@ const TOTAL_SPINES = SHELF_ROWS * SPINES_PER_ROW;
 
 // Central spines visible in the viewport for Spotlight mode
 const CENTER_SPINE_IDS: number[] = STATIC_SHELVES.flat()
-  .filter((s) => s.row >= 4 && s.row <= 7 && s.col >= 24 && s.col <= 44)
+  .filter((s) => s.row >= 3 && s.row <= 5 && s.col >= 26 && s.col <= 48)
   .map((s) => s.id);
 
 const DUST_MOTES = Array.from({ length: 16 }, (_, idx) => {
