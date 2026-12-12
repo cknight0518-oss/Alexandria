@@ -23,7 +23,7 @@ Because the full public domain spans hundreds of thousands of works, v2 uses a *
 | Layer | Data Source | Strategy |
 | :--- | :--- | :--- |
 | **Lazy-Loaded Static Curated Indexes** (`public/data/*.json`) | Standard Ebooks (`catalog.json`, ~1,550 books), LibriVox Match Map (`librivox-matches.json`), Curated Fine Art Highlights (`art-highlights.json`, ~1,500–2,500 CC0 works), Mutopia Sheet Music (`mutopia-catalog.json`, ~2,100 scores) | **Fetched lazily per wing** on first entry and cached in memory (never preloaded together on initial `/` load). Powers instant browsing, Taste Pickers, Surprise Me, instant cross-matching, and instant Grand Search with zero upstream flakiness. |
-| **Federated Live Search** (`/api/v2/*` Route Handlers) | Project Gutenberg (Gutendex), LibriVox, Cleveland Museum of Art, Art Institute of Chicago, Internet Archive (verified PD/CC0 audio only) | Proxied & normalized server-side with `Cache-Control` / Next Data Cache and graceful per-source timeouts so one slow upstream never blocks the others. Media >2 MB is streamed or linked directly—never buffered over Vercel's 4.5 MB response cap. |
+| **Federated Live Search** (`/api/v2/*` Route Handlers) | Project Gutenberg (Official OPDS), LibriVox, Cleveland Museum of Art, Art Institute of Chicago, Internet Archive (verified PD/CC0 audio only) | Proxied & normalized server-side with `Cache-Control` / Next Data Cache and graceful per-source timeouts so one slow upstream never blocks the others. Media >2 MB is streamed or linked directly—never buffered over Vercel's 4.5 MB response cap. |
 | **Per-User State & Storage** | User's own Google Drive (`library-state.json` + auto-organized wing subfolders) | Uses v1's existing `https://www.googleapis.com/auth/drive` scope (OAuth Testing mode for invite-only users). Uses **`uploadType=resumable`** for media uploads >5 MB and revision-guarded state writes. |
 
 ---
@@ -60,31 +60,24 @@ Because the full public domain spans hundreds of thousands of works, v2 uses a *
 
 ---
 
-## 4. Wing 1: The Reading Room (Literature)
+## 4. Wing 1: The Reading Room (Literature) — 3-Story Vertical Tower (`500vh`)
 
-Delivery-first (synopsis + Kindle/Drive delivery; no heavy server-side EPUB excerpt unzipper). Three shelves:
+Delivery-first (synopsis + Kindle/Drive delivery; no heavy server-side EPUB excerpt unzipper). Organized physically as a **3-story vertical tower (`500vh`)** with `100vh` atmospheric transitional shafts between levels (`Upper Mezzanine Rafters` and `Subterranean Stone Arch Vault Shaft`) so switching floors physically flies `200vh`–`400vh` vertically through the library (unmounting off-screen floors once landed to keep GPU light):
 
-### Shelf 1: Curated Main Floor — Standard Ebooks *(existing)*
-* ~1,550 artisanal EPUBs from `public/data/catalog.json` (ranked first in Literature search).
-* **Instant Audiobook Badge:** Pre-matched against LibriVox into `public/data/librivox-matches.json` (`scripts/sync-librivox-matches.ts`) so a glowing **`🎧 AUDIOBOOK`** badge appears instantly on matching book cards, with a one-tap **Preview / Go to Audiobook** action in the Book Detail Modal.
+### Top Floor (`0vh`): Upper Listening Loft — LibriVox Audiobooks
+* **Backdrop & Vista Mode:** Cozy mahogany listening loft with a pixel gramophone on the sill and a **panoramic arched 8-bit window** overlooking a starry twilight Alexandria skyline, Lighthouse beacon, drifting clouds, and shimmering harbor. Includes **`🪟 VIEW VISTA` / `🪟 LISTEN IN VISTA`** to smoothly minimize the UI while listening in the persistent mini-player.
+* **Catalog:** ~20,000+ unabridged public-domain audiobooks (`https://librivox.org/api/feed/audiobooks/?extended=1&format=json`, filtering out empty/in-progress recordings and sorting newest complete versions first).
+* **Preview-First & Light:** In-app Chapter 1 / chapter sample previews via the persistent mini-player, direct full-book ZIP download link (never proxied through Vercel), and collapsible **"How to Listen"** app compatibility guide (*BookPlayer, Voice/Smart AudioBook Player, Apple Books, VLC, Google Drive*).
 
-### Shelf 2: The Deep Stacks — Project Gutenberg (via Gutendex API)
-* Access to ~70,000+ public-domain EPUBs (`https://gutendex.com/books`), aggressively cached server-side (`s-maxage=86400`) to shield against Gutendex latency/cold starts.
-* **Deterministic Dusty-Antique Procedural Covers (All Deep Stacks Books):**
-  * Pure SVG/CSS `ProceduralBookCover` component seeded deterministically from `gutenbergId + title + subjects`.
-  * Genre-matched worn leather/cloth palettes, raised left-edge spine ribs, gold-foil pixel borders, corner clasps, subtle dust/grain texture, subject emblem, and embossed title/author plate.
-* **Deduplication & Namespacing:** Deduplicated against Standard Ebooks by normalized `(title, author)` (prioritizing Standard Ebooks). Gutenberg slugs use `gutenberg:<id>` (v1 slugs untouched).
-* **Resilient EPUB Delivery:** Extend `DeliverBookSchema` and `src/lib/epub-fetch.ts` to allow Gutenberg EPUBs with **mirror fallback** (`www.gutenberg.org` → `gutenberg.pglaf.org` / Internet Archive Gutenberg mirror) to survive Gutenberg's occasional 403 blocks on AWS/Vercel IPs. Prefer `epub3`/`epub.images` and fall back to `epub.noimages` if an illustrated edition exceeds Gmail's 18 MB raw attachment limit.
-* **Audiobook Matching:** Cached on-demand LibriVox match check when opening a Deep Stacks book modal, lighting up the same **`🎧 AUDIOBOOK`** badge.
+### Middle Floor (`200vh`): Main Floor — Standard Ebooks *(Curated)*
+* ~1,550 artisanal EPUBs from `public/data/catalog.json` on the classic warm oak `9×76` bookcase (`-680px` wall for 650–1,000px long-distance search sweeps, viewport-centered spotlight/search glows, blinking library cat).
+* **Instant Audiobook Badge (Latest Complete Version):** Pre-matched against LibriVox into `public/data/librivox-matches.json` (`scripts/sync-librivox-matches.ts`, 909 matches), skipping empty/partial recordings and always linking to the **latest complete version** (highest ID). Displays a glowing **`🎧 AUDIOBOOK`** badge on matching cards + one-tap Chapter 1 preview & ZIP download in the Book Detail Modal.
 
-### Shelf 3: Audiobooks — LibriVox
-* Access to ~20,000+ unabridged public-domain audiobooks (`https://librivox.org/api/feed/audiobooks/?extended=1&format=json`, querying `title` or `author` separately to avoid LibriVox's combined-query quirk).
-* **Preview-First & Light:**
-  * In-app Chapter 1 / sample preview via the persistent mini-player (streaming directly from Archive.org MP3 URLs—zero Vercel bandwidth).
-  * Direct browser download link for the full-book ZIP (`url_zip_file`, never routed through Vercel since ZIPs can exceed 500 MB) plus individual chapter MP3 links.
-  * Collapsible **"How to Listen"** compatibility tip beside the download button:
-    * *Best apps:* **BookPlayer** (iOS), **Voice / Smart AudioBook Player** (Android), **Apple Books**, **VLC**, **Google Drive**.
-    * *Notes:* Standard DRM-free MP3s (works via Local Files/Uploads on Spotify & YouTube Music; not supported on Audible).
+### Bottom Floor (`400vh`): Subterranean Vaults — Project Gutenberg *(Deep Stacks)*
+* **Backdrop & Choreography:** Camera dives downward through a `100vh` stone-arch descent shaft into cooler, darker obsidian/slate-blue vaults lit by cyan-teal iron lanterns. Mirrors the Main Floor search choreography (expanded vault console → collapsed pill bar → long-distance zoom deeper into vault → cyan-teal glowing spines → staggered shelf-emerging cards).
+* **Fast Official OPDS Search:** Queries Project Gutenberg's official OPDS endpoint (`https://www.gutenberg.org/ebooks/search.opds/`, ~600ms response vs. Gutendex's 20s+ timeouts) with stale-request cancellation.
+* **Deterministic Dusty-Antique Procedural Covers (All Deep Stacks Books):** Pure SVG/CSS `ProceduralBookCover` seeded deterministically from `gutenbergId + title + subjects` (genre-matched worn leather/cloth palettes, raised spine ribs, gold-foil borders, corner clasps, dust speckles, subject emblem).
+* **Deduplication, Namespacing & Resilient Delivery:** Deduplicated against Standard Ebooks with a one-tap upgrade banner; slugs namespaced as `gutenberg:<id>`; `/api/v1/deliver` uses mirror fallback (`www.gutenberg.org` → `gutenberg.pglaf.org`) + automatic `.epub.noimages` retry if an illustrated edition exceeds Gmail's 18 MB limit. Cached on-demand LibriVox match check lights up `🎧 AUDIOBOOK` in the Deep Stacks modal.
 
 *(Internet Archive is excluded from Literature to keep all texts 100% open public domain with clean EPUB formatting and no lending walls.)*
 
@@ -191,7 +184,7 @@ export interface LibraryStateV2 extends LibraryState {
 All routes enforce `requireAuthorizedUser`, Zod input validation, and the standard `{ error: { code, message, details? } }` envelope:
 
 * `POST /api/v1/deliver` *(extended)* — Supports `standardebooks.org`, `gutenberg.org` (+ mirror fallback & `noimages` fallback), and `mutopiaproject.org` PDFs (`%PDF-` + `application/pdf`).
-* `GET /api/v2/literature/gutenberg?q=&topic=&page=` — Cached Gutendex proxy, deduplicated against Standard Ebooks.
+* `GET /api/v2/literature/gutenberg?q=&topic=&page=` — Cached Project Gutenberg official OPDS search proxy (~600ms response), returning normalized books with `epub3.images` & `epub.noimages` links.
 * `GET /api/v2/literature/librivox?title=&author=&q=` — LibriVox audiobook search (`extended=1`) returning chapter preview stream + direct ZIP link.
 * `GET /api/v2/art/search?q=&medium=&movement=&page=` — Federated Fine Art search (Cleveland Museum + AIC), strictly Fine Art mediums.
 * `GET /api/v2/music/recordings?q=&era=&instrument=` — Verified PD/CC0 Internet Archive audio search + cached metadata MP3 resolution + Mutopia cross-match enrichment.
@@ -204,13 +197,13 @@ All routes enforce `requireAuthorizedUser`, Zod input validation, and the standa
 
 Re-sequenced so **every milestone ships real, usable content** before wrapping all three wings in the Grand Lobby:
 
-### Milestone 1 — Foundation, Drive Hardening & Reading Room v2
-* Upgrade `src/types/state.ts` & `src/lib/drive-state.ts` to `schemaVersion: 2` (revision-safe writes, no silent state wipe, `SavedMediaSnapshot`, `wingFolders` precedence).
-* Upgrade `src/lib/drive-upload.ts` to **`uploadType=resumable`** (removing the 5 MB cap) + auto-organized wing subfolders & Settings overrides.
-* Build global `AudioPlayerProvider` (collapsible floating pill + `♪` corner puck + ambience handoff + iOS `"interrupted"` fix).
-* Build `ProceduralBookCover` (deterministic dusty-antique SVG bindings for all Deep Stacks books).
-* Add `/api/v2/literature/gutenberg`, `/api/v2/literature/librivox`, `scripts/sync-librivox-matches.ts` (`public/data/librivox-matches.json`), and Gutenberg mirror + `noimages` delivery support in `/api/v1/deliver`.
-* Wire Deep Stacks + Audiobooks shelves, instant `🎧 AUDIOBOOK` badges, and "How to Listen" compatibility tip into the Reading Room.
+### Milestone 1 — Foundation, Drive Hardening & Reading Room v2 *(COMPLETED)*
+* Upgraded `src/types/state.ts` & `src/lib/drive-state.ts` to `schemaVersion: 2` (revision-safe writes, no silent state wipe, `SavedMediaSnapshot`, `wingFolders` precedence).
+* Upgraded `src/lib/drive-upload.ts` to **`uploadType=resumable`** (removing the 5 MB cap) + auto-organized wing subfolders.
+* Built global `AudioPlayerProvider` (collapsible floating pill + `♪` corner puck + ambience handoff + iOS `"interrupted"` fix).
+* Built `ProceduralBookCover` (deterministic dusty-antique SVG bindings for all Deep Stacks books).
+* Added `/api/v2/literature/gutenberg` (official Gutenberg OPDS), `/api/v2/literature/librivox`, `scripts/sync-librivox-matches.ts` (`public/data/librivox-matches.json` — 909 latest-complete matches), and Gutenberg mirror + `noimages` delivery support in `/api/v1/deliver`.
+* Built the 3-story vertical `500vh` Reading Room tower (Upper Listening Loft with panoramic 8-bit twilight window + Vista Mode, Main Floor `9×76` bookcase with 3× search travel, and Subterranean Deep Stacks Vaults).
 
 ### Milestone 2 — The Gallery (Fine Art Wing)
 * Build `scripts/seed-art-highlights.ts` → `public/data/art-highlights.json` (~1,500–2,500 iconic CC0 Fine Art works, lazy-loaded on Gallery entry).
