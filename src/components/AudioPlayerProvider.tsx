@@ -29,7 +29,10 @@ interface AudioPlayerContextValue {
   currentTime: number;
   duration: number;
   collapsed: boolean;
+  deHiss: boolean;
+  deHissSupported: boolean;
   setCollapsed: (collapsed: boolean) => void;
+  toggleDeHiss: () => void;
   playTrack: (track: AudioTrack) => void;
   togglePlay: () => void;
   seek: (seconds: number) => void;
@@ -46,8 +49,21 @@ function formatClock(sec: number): string {
   return `${mins}:${String(rem).padStart(2, "0")}`;
 }
 
+interface FilterGraph {
+  ctx: AudioContext;
+  source: MediaElementAudioSourceNode;
+  dryGain: GainNode;
+  wetGain: GainNode;
+}
+
 export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const filterGraphRef = useRef<FilterGraph | null>(null);
+  const corsFallbackTriedRef = useRef(false);
+  const pendingFallbackSrcRef = useRef<string | null>(null);
+
+  const [audioKey, setAudioKey] = useState(0);
+  const [corsEnabled, setCorsEnabled] = useState(true);
   const [currentTrack, setCurrentTrack] = useState<AudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -55,6 +71,145 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
+  const [deHiss, setDeHiss] = useState(false);
+  const [deHissSupported, setDeHissSupported] = useState(true);
+
+  const teardownFilterGraph = useCallback(() => {
+    const graph = filterGraphRef.current;
+    filterGraphRef.current = null;
+    if (graph) {
+      void graph.ctx.close().catch(() => {});
+    }
+  }, []);
+
+  const ensureFilterGraph = useCallback((): FilterGraph | null => {
+    if (filterGraphRef.current) return filterGraphRef.current;
+    const el = audioRef.current;
+    if (!el || typeof window === "undefined") return null;
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    try {
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(el);
+
+      // Dry path (original unmodified signal)
+      const dryGain = ctx.createGain();
+      dryGain.gain.value = 1;
+      source.connect(dryGain);
+      dryGain.connect(ctx.destination);
+
+      // Wet path (de-hiss: 110 Hz rumble high-pass + cascaded 2.8 kHz low-pass for 24 dB/oct roll-off)
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.value = 110;
+      highpass.Q.value = 0.707;
+
+      const lowpass1 = ctx.createBiquadFilter();
+      lowpass1.type = "lowpass";
+      lowpass1.frequency.value = 2800;
+      lowpass1.Q.value = 0.707;
+
+      const lowpass2 = ctx.createBiquadFilter();
+      lowpass2.type = "lowpass";
+      lowpass2.frequency.value = 2800;
+      lowpass2.Q.value = 0.707;
+
+      const wetGain = ctx.createGain();
+      wetGain.gain.value = 0;
+
+      source.connect(highpass);
+      highpass.connect(lowpass1);
+      lowpass1.connect(lowpass2);
+      lowpass2.connect(wetGain);
+      wetGain.connect(ctx.destination);
+
+      const graph: FilterGraph = { ctx, source, dryGain, wetGain };
+      filterGraphRef.current = graph;
+      return graph;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const applyFilterMix = useCallback((active: boolean) => {
+    const graph = filterGraphRef.current;
+    if (!graph) return;
+    const { ctx, dryGain, wetGain } = graph;
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
+    const now = ctx.currentTime;
+    const ramp = 0.04;
+    dryGain.gain.cancelScheduledValues(now);
+    wetGain.gain.cancelScheduledValues(now);
+    dryGain.gain.setValueAtTime(dryGain.gain.value, now);
+    wetGain.gain.setValueAtTime(wetGain.gain.value, now);
+    dryGain.gain.linearRampToValueAtTime(active ? 0 : 1, now + ramp);
+    wetGain.gain.linearRampToValueAtTime(active ? 1 : 0, now + ramp);
+  }, []);
+
+  // Clean up Web Audio context on unmount
+  useEffect(() => {
+    return () => {
+      teardownFilterGraph();
+    };
+  }, [teardownFilterGraph]);
+
+  // Keep filter wet/dry mix synced with deHiss toggle and track kind
+  useEffect(() => {
+    const shouldFilter =
+      deHiss && deHissSupported && corsEnabled && currentTrack?.kind === "music";
+    if (shouldFilter) {
+      const graph = ensureFilterGraph();
+      if (graph) {
+        applyFilterMix(true);
+      }
+    } else if (filterGraphRef.current) {
+      applyFilterMix(false);
+    }
+  }, [
+    deHiss,
+    deHissSupported,
+    corsEnabled,
+    currentTrack?.kind,
+    ensureFilterGraph,
+    applyFilterMix,
+  ]);
+
+  // If CORS fallback remounted a fresh <audio> element, start the pending track without CORS
+  useEffect(() => {
+    const src = pendingFallbackSrcRef.current;
+    const el = audioRef.current;
+    if (!src || !el) return;
+    pendingFallbackSrcRef.current = null;
+    el.removeAttribute("crossorigin");
+    el.src = src;
+    el.load();
+    void el.play().catch(() => {
+      setLoading(false);
+      setIsPlaying(false);
+      setError("Could not start playback. Tap play or check your connection.");
+    });
+  }, [audioKey]);
+
+  const toggleDeHiss = useCallback(() => {
+    if (!deHissSupported || !corsEnabled) return;
+    setDeHiss((prev) => {
+      const next = !prev;
+      if (next && currentTrack?.kind === "music") {
+        const graph = ensureFilterGraph();
+        if (graph && graph.ctx.state === "suspended") {
+          void graph.ctx.resume().catch(() => {});
+        }
+      }
+      return next;
+    });
+  }, [deHissSupported, corsEnabled, currentTrack?.kind, ensureFilterGraph]);
 
   // Hand off ambience whenever external track playback state changes
   useEffect(() => {
@@ -71,6 +226,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       el.removeAttribute("src");
       el.load();
     }
+    pendingFallbackSrcRef.current = null;
     setCurrentTrack(null);
     setIsPlaying(false);
     setLoading(false);
@@ -87,6 +243,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     // If same track is already loaded, just toggle play/pause
     if (currentTrack?.id === track.id && el.src) {
       if (el.paused) {
+        if (filterGraphRef.current?.ctx.state === "suspended") {
+          void filterGraphRef.current.ctx.resume().catch(() => {});
+        }
         void el.play().catch(() => {
           setError("Tap play to start audio.");
         });
@@ -96,6 +255,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    corsFallbackTriedRef.current = false;
+    pendingFallbackSrcRef.current = null;
+    setCorsEnabled(true);
+    setDeHissSupported(true);
     setError(null);
     setLoading(true);
     setCurrentTime(0);
@@ -103,8 +266,12 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     setCurrentTrack(track);
     setCollapsed(false);
 
+    el.crossOrigin = "anonymous";
     el.src = track.src;
     el.load();
+    if (filterGraphRef.current?.ctx.state === "suspended") {
+      void filterGraphRef.current.ctx.resume().catch(() => {});
+    }
     void el.play().catch(() => {
       setLoading(false);
       setIsPlaying(false);
@@ -117,6 +284,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     if (!el || !currentTrack) return;
     if (el.paused) {
       setError(null);
+      if (filterGraphRef.current?.ctx.state === "suspended") {
+        void filterGraphRef.current.ctx.resume().catch(() => {});
+      }
       void el.play().catch(() => {
         setError("Playback blocked. Tap play again.");
       });
@@ -141,7 +311,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       currentTime,
       duration,
       collapsed,
+      deHiss,
+      deHissSupported,
       setCollapsed,
+      toggleDeHiss,
       playTrack,
       togglePlay,
       seek,
@@ -155,6 +328,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       currentTime,
       duration,
       collapsed,
+      deHiss,
+      deHissSupported,
+      toggleDeHiss,
       playTrack,
       togglePlay,
       seek,
@@ -171,11 +347,16 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 
       {/* Single persistent HTML5 audio element */}
       <audio
+        key={audioKey}
         ref={audioRef}
+        crossOrigin={corsEnabled ? "anonymous" : undefined}
         preload="none"
         onPlay={() => {
           setIsPlaying(true);
           setLoading(false);
+          if (filterGraphRef.current?.ctx.state === "suspended") {
+            void filterGraphRef.current.ctx.resume().catch(() => {});
+          }
         }}
         onPause={() => setIsPlaying(false)}
         onWaiting={() => setLoading(true)}
@@ -191,6 +372,34 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
           setCurrentTime(0);
         }}
         onError={() => {
+          const el = audioRef.current;
+          // If CORS blocked an external stream, fall back seamlessly to unfiltered playback
+          if (
+            currentTrack &&
+            el &&
+            corsEnabled &&
+            !corsFallbackTriedRef.current
+          ) {
+            corsFallbackTriedRef.current = true;
+            setDeHissSupported(false);
+            setCorsEnabled(false);
+            if (filterGraphRef.current) {
+              // Audio element is already bound to Web Audio; mount a fresh unbound element
+              teardownFilterGraph();
+              pendingFallbackSrcRef.current = currentTrack.src;
+              setAudioKey((k) => k + 1);
+            } else {
+              el.removeAttribute("crossorigin");
+              el.src = currentTrack.src;
+              el.load();
+              void el.play().catch(() => {
+                setLoading(false);
+                setIsPlaying(false);
+                setError("Audio stream unavailable.");
+              });
+            }
+            return;
+          }
           setLoading(false);
           setIsPlaying(false);
           setError("Audio stream unavailable.");
@@ -269,8 +478,30 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
                 )}
               </div>
 
-              {/* Collapse to puck & Close */}
+              {/* De-Hiss (music), Collapse to puck & Close */}
               <div className="flex shrink-0 items-center gap-1">
+                {currentTrack.kind === "music" && deHissSupported && corsEnabled && (
+                  <button
+                    type="button"
+                    onClick={toggleDeHiss}
+                    aria-pressed={deHiss}
+                    aria-label={
+                      deHiss ? "Disable de-hiss filter" : "Enable de-hiss filter"
+                    }
+                    title={
+                      deHiss
+                        ? "De-hiss ON (110 Hz–2.8 kHz bandpass) — click to disable"
+                        : "De-hiss OFF — cuts 78rpm surface hiss & rumble"
+                    }
+                    className={`flex h-7 items-center justify-center border px-1.5 font-pixel text-[7px] tracking-tight transition-colors ${
+                      deHiss
+                        ? "border-[#F4C44E] bg-[#3B2B14] text-[#F4C44E] shadow-[0_0_10px_rgba(244,196,78,0.35)]"
+                        : "border-[#472E1E] bg-[#2A1B12] text-[#B8A88A] hover:border-[#F4C44E] hover:text-[#F4C44E]"
+                    }`}
+                  >
+                    {deHiss ? "✦ DE-HISS" : "DE-HISS"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setCollapsed(true)}
