@@ -90,22 +90,49 @@ export function MusicRevealOverlay({
         </span>
       ))}
 
-      {/* Levitating Golden 78rpm Record + Parchment Score Emblem */}
+      {/* Levitating Illuminated 8-Bit Sheet-Music Document */}
       <div className="animate-tome-levitate relative z-10 flex flex-col items-center">
-        <div
-          className="relative flex h-56 w-56 items-center justify-center rounded-full border-4 border-[#F4C44E] shadow-[0_0_55px_rgba(244,196,78,0.7),0_18px_45px_rgba(0,0,0,0.9)]"
-          style={{
-            background:
-              "radial-gradient(circle, #181818 0%, #262626 32%, #141414 48%, #2A2A2A 68%, #101010 100%)",
-          }}
-        >
-          {/* Groove rings */}
-          <div className="absolute inset-4 rounded-full border border-[#F4C44E]/25" />
-          <div className="absolute inset-9 rounded-full border border-[#F4C44E]/25" />
-          {/* Golden center label */}
-          <div className="flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-[#FFF3B0] bg-[#9C7828] shadow-[inset_0_0_12px_rgba(0,0,0,0.45)]">
-            <span className="font-mono text-2xl text-[#120D0A]">𝄞</span>
-            <div className="mt-1 h-2.5 w-2.5 rounded-full bg-[#120D0A]" />
+        <div className="relative flex h-64 w-52 flex-col justify-between overflow-hidden border-4 border-[#F4C44E] bg-[#FAF0D7] p-5 shadow-[0_0_55px_rgba(244,196,78,0.75),0_18px_45px_rgba(0,0,0,0.9)]">
+          {/* Folded top-right parchment corner */}
+          <div
+            className="absolute right-0 top-0 h-8 w-8 border-b-2 border-l-2 border-[#9C7828] bg-[#E5D3A8]"
+            style={{
+              clipPath: "polygon(0 0, 100% 100%, 0 100%)",
+            }}
+          />
+
+          {/* Top title rules */}
+          <div className="flex flex-col items-center gap-1 pt-1">
+            <div className="h-[3px] w-24 bg-[#2A1B12]" />
+            <div className="h-[2px] w-14 bg-[#9C7828]" />
+          </div>
+
+          {/* Center bold music note emblem over crisp musical staves */}
+          <div className="relative my-2 flex flex-col gap-3">
+            {[0, 1, 2].map((stave) => (
+              <div key={stave} className="space-y-[4px]">
+                <div className="h-[1.5px] w-full bg-[#3B2618]/55" />
+                <div className="h-[1.5px] w-full bg-[#3B2618]/55" />
+                <div className="h-[1.5px] w-full bg-[#3B2618]/55" />
+                <div className="h-[1.5px] w-full bg-[#3B2618]/55" />
+                <div className="h-[1.5px] w-full bg-[#3B2618]/55" />
+              </div>
+            ))}
+
+            {/* Prominent Music Note Seal */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#9C7828] bg-[#FFF8E2]/95 shadow-[0_0_24px_rgba(244,196,78,0.65)]">
+                <span className="font-mono text-4xl font-bold text-[#2A1B12]">
+                  ♫
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom opus seal */}
+          <div className="flex items-center justify-between border-t border-[#9C7828]/60 pt-2 font-mono text-[9px] font-bold text-[#472E1E]">
+            <span>𝄞 SCORE</span>
+            <span>{score.opus || "MUTOPIA"}</span>
           </div>
         </div>
 
