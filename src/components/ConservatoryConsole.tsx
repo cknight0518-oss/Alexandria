@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
+import type { ConservatoryRoom } from "@/components/LivingConservatory";
 import { MusicRevealOverlay } from "@/components/MusicRevealOverlay";
 import { audioEngine } from "@/lib/audio-engine";
 import {
@@ -53,9 +54,9 @@ const QUICK_COMPOSERS = [
   "Schubert",
 ];
 
-type ConservatoryTab = "recordings" | "scores";
-
 interface ConservatoryConsoleProps {
+  room: ConservatoryRoom;
+  onChangeRoom: (room: ConservatoryRoom) => void;
   state: LibraryState;
   kindleConfigured: boolean;
   onPatchState: (patch: PatchStateInput) => Promise<LibraryState>;
@@ -71,6 +72,8 @@ interface ConservatoryConsoleProps {
 const PAGE_SIZE = 36;
 
 export function ConservatoryConsole({
+  room,
+  onChangeRoom,
   state,
   kindleConfigured,
   onStateUpdated,
@@ -82,8 +85,7 @@ export function ConservatoryConsole({
   onEditMusicTastes,
 }: ConservatoryConsoleProps) {
   const { playTrack, currentTrack, isPlaying } = useAudioPlayer();
-
-  const [tab, setTab] = useState<ConservatoryTab>("recordings");
+  const tab = room;
   const [scores, setScores] = useState<MutopiaScore[]>(
     cachedMutopia?.scores ?? []
   );
@@ -447,10 +449,10 @@ export function ConservatoryConsole({
     >
       {(
         [
-          { id: "recordings", label: "♪ RECORDINGS (PD / CC0)" },
+          { id: "recordings", label: "← ♪ LISTENING PARLOR" },
           {
             id: "scores",
-            label: `🎼 SHEET MUSIC (${scores.length.toLocaleString()})`,
+            label: `🎼 FOLIO CABINETS (${scores.length.toLocaleString()}) →`,
           },
         ] as const
       ).map((item) => {
@@ -462,10 +464,11 @@ export function ConservatoryConsole({
             role="tab"
             aria-selected={active}
             onClick={() => {
-              audioEngine.playClick();
-              setTab(item.id);
-              setActiveLabel(null);
-              setRecError(null);
+              if (tab !== item.id) {
+                onChangeRoom(item.id);
+                setActiveLabel(null);
+                setRecError(null);
+              }
             }}
             className={`px-3 py-1.5 font-pixel text-[8px] transition-colors sm:text-[9px] ${
               active
@@ -594,7 +597,7 @@ export function ConservatoryConsole({
                         <button
                           type="button"
                           onClick={() => {
-                            audioEngine.playClick();
+                            onChangeRoom("scores");
                             setActionMsg(null);
                             setSelectedRec(null);
                             setSelectedScore(matchedScore);

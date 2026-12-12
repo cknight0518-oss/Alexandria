@@ -25,7 +25,10 @@ import {
   LivingBookcase,
   type ReadingRoomFloor,
 } from "@/components/LivingBookcase";
-import { LivingConservatory } from "@/components/LivingConservatory";
+import {
+  LivingConservatory,
+  type ConservatoryRoom,
+} from "@/components/LivingConservatory";
 import { LivingGallery } from "@/components/LivingGallery";
 import { MusicTastePicker } from "@/components/MusicTastePicker";
 import { SettingsModal } from "@/components/SettingsModal";
@@ -114,6 +117,8 @@ function AlexandriaWorkspace({
   const [wingTransitionKey, setWingTransitionKey] = useState(0);
   const [grandSearchQuery, setGrandSearchQuery] = useState("");
   const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
+  const [conservatoryRoom, setConservatoryRoom] =
+    useState<ConservatoryRoom>("recordings");
   const [vistaMode, setVistaMode] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(0);
   const [litResultCount, setLitResultCount] = useState<number | null>(null);
@@ -289,6 +294,18 @@ function AlexandriaWorkspace({
     }
   };
 
+  const handleChangeConservatoryRoom = useCallback(
+    (nextRoom: ConservatoryRoom) => {
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setConservatoryRoom(nextRoom);
+    },
+    [clearChoreographyTimers]
+  );
+
   const handleChangeFloor = useCallback(
     (nextFloor: ReadingRoomFloor) => {
       clearChoreographyTimers();
@@ -440,6 +457,7 @@ function AlexandriaWorkspace({
             />
           ) : activeWing === "music" ? (
             <LivingConservatory
+              room={conservatoryRoom}
               zoomTrigger={zoomTrigger}
               resultCount={litResultCount}
               spotlightMode={spotlightMode}
@@ -623,6 +641,8 @@ function AlexandriaWorkspace({
             }`}
           >
             <ConservatoryConsole
+              room={conservatoryRoom}
+              onChangeRoom={handleChangeConservatoryRoom}
               state={state}
               kindleConfigured={Boolean(state.kindleEmail)}
               onPatchState={patchState}
