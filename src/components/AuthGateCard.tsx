@@ -68,23 +68,34 @@ export function AuthGateCard({
 
   return (
     <section className="pixel-panel mx-auto w-full max-w-md p-6 text-center sm:p-8">
+      <div className="mx-auto mb-4 h-20 w-20 overflow-hidden border-2 border-[#F4C44E] bg-[#120D0A] shadow-[0_0_24px_rgba(244,196,78,0.4)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/alexandria-logo.png"
+          alt="Alexandria Lighthouse Logo"
+          width={80}
+          height={80}
+          className="h-full w-full object-cover"
+        />
+      </div>
       <div className="mb-3 inline-block border border-[#9C7828] bg-[#2A1B12] px-3 py-1 font-pixel text-[9px] text-[#F4C44E]">
-        PRIVATE STANDARD EBOOKS VAULT
+        THE GRAND PUBLIC DOMAIN LIBRARY
       </div>
       <h1 className="font-pixel text-lg tracking-wider text-[#F4C44E] sm:text-xl">
         ALEXANDRIA
       </h1>
       <p className="mt-4 text-sm leading-relaxed text-[#F5EBD6]/90">
-        Browse{" "}
-        <strong className="text-[#F4C44E]">
-          {catalogCount > 0 ? catalogCount.toLocaleString() : "1,500+"}
-        </strong>{" "}
-        beautifully typeset public-domain books and send any title to your
-        Kindle or Google Drive in one tap.
+        Explore the public domain across{" "}
+        <strong className="text-[#F4C44E]">Literature</strong> (
+        {catalogCount > 0 ? catalogCount.toLocaleString() : "1,500+"} curated
+        books, 70k+ Deep Stacks &amp; 20k+ audiobooks),{" "}
+        <strong className="text-[#F4C44E]">Fine Art</strong>, and{" "}
+        <strong className="text-[#F4C44E]">Music</strong>—all synced privately
+        to your Google Drive and Kindle.
       </p>
       <p className="mt-2 text-xs text-[#B8A88A]">
-        Invite-only access. Your reading tastes, TBR list, and sent history live
-        privately in your own Google Drive.
+        Invite-only access. Your tastes, exhibits, TBR list, and saved works
+        live privately in your own Google Drive.
       </p>
       <button
         type="button"
