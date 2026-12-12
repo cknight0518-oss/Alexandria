@@ -35,7 +35,11 @@ Because the full public domain spans hundreds of thousands of works, v2 uses a *
   * **Left Arch — 📖 The Reading Room** (warm wooden shelves, candle glow, library cat)
   * **Center Arch — 🎼 The Conservatory** (brass sconces, gramophone/organ silhouette, drifting pixel notes)
   * **Right Arch — 🖼️ The Gallery** (crimson velvet walls, illuminated gold-framed canvases)
-* **Zoom-In & Wing-to-Wing Transitions:** Selecting a wing from the Lobby (or switching wings anytime from the HUD) triggers a smooth **8-bit camera zoom/pan transition** into the destination wing's living backdrop (honoring `prefers-reduced-motion`).
+* **Zoom-In & Wing-to-Wing Transitions:**
+  * **Lobby → Wing:** Camera dives forward through the chosen archway (`animate-arch-dive`) and lands in the destination wing (`animate-wing-enter`).
+  * **Wing A → Wing B:** Foreground UI fades away → camera **pulls back out** of Wing A's archway into the Grand Lobby (without showing Lobby UI) → immediately **dives forward** through Wing B's archway and lands inside Wing B!
+  * **Wing → Lobby:** Camera pulls back out into the Grand Lobby and gently fades the Lobby UI in with zero stutter.
+  * All transitions honor `prefers-reduced-motion`.
 * **Mobile GPU Budget:** Off-screen living backdrops unmount immediately after the transition completes so only one animated room stays mounted in the DOM at a time.
 
 ### B. Compact Top HUD & Wing Switcher
@@ -101,19 +105,20 @@ Delivery-first (synopsis + Kindle/Drive delivery; no heavy server-side EPUB exce
 
 ---
 
-## 6. Wing 3: The Conservatory (Music)
+## 6. Wing 3: The Conservatory (Music) — `300vw` Horizontal Hall
 
-Two tightly linked shelves inside the Conservatory:
+Organized physically as a **`300vw` horizontal Conservatory hall** with a `100vw` brass-lit connecting corridor between two dedicated rooms (gliding smoothly sideways on room switch or when jumping via **`🎼 VIEW SHEET MUSIC`**):
 
-### Shelf 1: Public-Domain Recordings (Verified PD/CC0 Only)
+### Left Room (`0vw`): The Listening Parlor — Verified PD/CC0 Recordings
+* **Backdrop:** Warm mahogany & emerald Listening Parlor stocked with vintage 78rpm record sleeves whose grooved discs physically slide out and illuminate in warm gold on search.
 * Federated search against **Internet Archive** strictly constrained to verified public-domain/CC0 audio (`collection:(musopen)` or verified pre-1926 `78rpm` with explicit `licenseurl` / `date:[1890 TO 1925]` guardrails—no `audio_music` copyright pollution).
 * **Wikimedia Commons Audio is intentionally excluded** because its `.ogg` files do not play in Safari/iOS `<audio>`.
-* Cached two-step resolution (`advancedsearch.php` → `archive.org/metadata/{identifier}`) to select clean `.mp3` stream URLs for the persistent mini-player, direct download, and Drive save.
+* Cached two-step resolution (`advancedsearch.php` → `archive.org/metadata/{identifier}`) to select clean `.mp3` stream URLs for the persistent mini-player, direct download, and Drive save (`/Alexandria/Music/MP3s`).
 
-### Shelf 2: Sheet Music — Mutopia Project
-* ~2,100 cleanly engraved public-domain PDF + MIDI scores (zero 15-second IMSLP wait gate).
-* Pre-indexed via `scripts/sync-mutopia.ts` into `public/data/mutopia-catalog.json` for instant search, instrument/composer/era filtering, and instant cross-matching.
-* Supports in-modal open/preview, direct PDF download, **Save to Google Drive**, and **Send PDF to Kindle** (generalizing `src/lib/mailer.ts` for `application/pdf` and `src/lib/epub-fetch.ts` for `%PDF-` magic-byte verification alongside `PK`).
+### Right Room (`200vw`): Archival Folio Cabinets — Mutopia Project Sheet Music
+* **Backdrop & Reveal Choreography:** Walnut flat-file sheet-music drawers with brass card-catalog labels & handles. On search (with a `1050ms` choreography delay) or **✨ SURPRISE ME**, matched drawers **physically slide open** to reveal a **glowing warm-gold interior cavity** stacked with 8-bit parchment sheet music. **✨ SURPRISE ME** levitates an illuminated **8-bit parchment sheet-music document** with musical staves and a `♫` seal (`MusicRevealOverlay.tsx`).
+* ~1,948 cleanly engraved public-domain PDF + MIDI scores (zero 15-second IMSLP wait gate), pre-indexed via `scripts/sync-mutopia.ts` into `public/data/mutopia-catalog.json`.
+* Supports in-modal open/preview, direct PDF download, **Save to Google Drive** (`/Alexandria/Music/Sheet Music`), and **Send PDF to Kindle** (generalized `src/lib/mailer.ts` for `application/pdf` and `src/lib/epub-fetch.ts` for `%PDF-`).
 
 ### Signature Feature: Recording ↔ Sheet Music Cross-Matching
 * Deterministic matcher (`src/lib/music-match.ts`) normalizes composer surnames + catalog/opus numbers (`Op.`, `BWV`, `K.`, `RV`, `D.`, `Hob.`, `S.`) + work titles.
@@ -172,10 +177,14 @@ export interface LibraryStateV2 extends LibraryState {
 2. **State Safety (`src/lib/drive-state.ts`):**
    * Never silently fall back to `DEFAULT_LIBRARY_STATE` on a transient JSON parse error (throw `DriveApiError` instead so corrupt reads can never wipe user state).
    * Check Drive `modifiedTime` / `rev` before writing, retrying once on concurrent modification.
-3. **Subfolder Precedence & Deduplication:**
-   * **Books precedence:** `wingFolders.books` (if custom override set) → v1 `driveFolderId` (if user picked one) → auto-created `/Books` subfolder under root Alexandria folder.
-   * **Audio / Sheet Music / Art:** `wingFolders.<wing>` (if custom override set) → auto-created `/Audio`, `/Sheet Music`, `/Art` subfolder under root folder.
-   * Cache auto-created subfolder IDs inside `library-state.json` (`wingFolders`) after lookup (`orderBy=createdTime asc`) to avoid duplicate subfolder creation on rapid saves.
+3. **Subfolder Hierarchy & State Lookup Precedence:**
+   * **State file (`library-state.json`):** Prefers `/Alexandria/library-state.json`, automatically falls back to legacy `/Standard Ebooks/library-state.json` for v1 users, and creates new state files inside `/Alexandria`.
+   * **Default Auto-Organized Subfolders:**
+     * `/Alexandria/Books/Ebooks`
+     * `/Alexandria/Music/MP3s`
+     * `/Alexandria/Music/Sheet Music`
+     * `/Alexandria/Art/Paintings`, `/Drawings & Prints`, `/Photography`, `/Sculpture`
+   * **Per-Section Overrides:** Users can customize the root folder or any individual section in `SettingsModal.tsx` (with one-tap `Auto` reset). Full LibriVox audiobook ZIPs download directly to the user's device (with inline explainer).
 
 ---
 
@@ -214,10 +223,10 @@ Re-sequenced so **every milestone ships real, usable content** before wrapping a
 * Built `scripts/sync-mutopia.ts` → `public/data/mutopia-catalog.json` (1,948 engraved Mutopia scores, lazy-loaded on Conservatory entry).
 * Generalized `src/lib/mailer.ts` (`application/pdf`) & `src/lib/epub-fetch.ts` (`%PDF-`) for Mutopia PDF delivery to Kindle & Drive (`/Alexandria/Music/Sheet Music`).
 * Built `/api/v2/music/recordings` (verified PD/CC0 Musopen + pre-1926 `78rpm` audio + cached MP3 metadata) and `src/lib/music-match.ts` cross-matcher.
-* Built `MusicTastePicker`, `LivingConservatory` (Vintage Record & Sheet-Music Listening Parlor with sliding discs and staff-lined folios), `ConservatoryConsole` (Recordings + Sheet Music shelves with glowing **View Sheet Music / Listen to Recording** + **Download Both Together** buttons), and `MusicRevealOverlay` (spinning golden 78rpm record Surprise Me reveal).
-* Reorganized Google Drive auto-folders under `/Alexandria/{Books/Ebooks, Music/{MP3s, Sheet Music}, Art/<Medium>}` with per-section custom folder overrides in `SettingsModal.tsx` and device-download explainer for full LibriVox audiobook ZIPs.
+* Built `MusicTastePicker`, `LivingConservatory` (`300vw` horizontal hall gliding between the vintage 78rpm **Listening Parlor** and the opening illuminated **Archival Folio Cabinets**), `ConservatoryConsole` (with glowing **View Sheet Music / Listen to Recording** + **Download Both Together** buttons and `1050ms` drawer-opening search choreography), and `MusicRevealOverlay` (illuminated 8-bit parchment sheet-music document Surprise Me reveal).
+* Reorganized Google Drive auto-folders under `/Alexandria/{Books/Ebooks, Music/{MP3s, Sheet Music}, Art/<Medium>}`, preferred `/Alexandria/library-state.json` with legacy fallback, added per-section Settings overrides, and added device-download explainer for full LibriVox audiobook ZIPs.
 
 ### Milestone 4 — The Grand Lobby, Camera Zoom Transitions & Grand Search *(COMPLETED)*
-* Built the 8-bit **Grand Lobby** (`GrandLobby.tsx`) opening scene with three interactive vaulted wing archways (Reading Room, Gallery, Conservatory) and forward archway camera-dive transitions (`animate-arch-dive` + `animate-wing-enter`, honoring `prefers-reduced-motion`).
+* Built the 8-bit **Grand Lobby** (`GrandLobby.tsx`) opening scene with three interactive vaulted wing archways (Reading Room, Gallery, Conservatory) and two-stage **Pull-Out → Dive-In** wing camera transitions (no Lobby UI flashed on direct Wing → Wing jumps; smooth pull-out landing into Lobby with gentle UI fade-in; honors `prefers-reduced-motion`).
 * Updated `TopHud.tsx` with responsive Wing Switcher (compact desktop pills + single-row mobile dropdown).
 * Built **Grand Search** (`GrandSearchConsole.tsx`) with instant cross-media search across `catalog.json`, `art-highlights.json`, and `mutopia-catalog.json` + one-tap **"Search Deep Archives (Live)"** parallel fan-out across Gutenberg, Cleveland/AIC Museums, and Verified PD Recordings.
