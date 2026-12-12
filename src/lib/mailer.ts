@@ -58,7 +58,9 @@ export async function sendEpubsToKindle(params: {
       attachments: params.attachments.map((item) => ({
         filename: item.filename,
         content: item.buffer,
-        contentType: "application/epub+zip",
+        contentType: item.filename.toLowerCase().endsWith(".pdf")
+          ? "application/pdf"
+          : "application/epub+zip",
       })),
     });
   } catch (err) {

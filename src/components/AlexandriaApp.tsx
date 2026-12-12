@@ -7,6 +7,7 @@ import { AudioPlayerProvider } from "@/components/AudioPlayerProvider";
 import { AuthGateCard } from "@/components/AuthGateCard";
 import { BookDetailModal } from "@/components/BookDetailModal";
 import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
+import { ConservatoryConsole } from "@/components/ConservatoryConsole";
 import { GalleryConsole } from "@/components/GalleryConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
 import {
@@ -17,7 +18,9 @@ import {
   LivingBookcase,
   type ReadingRoomFloor,
 } from "@/components/LivingBookcase";
+import { LivingConservatory } from "@/components/LivingConservatory";
 import { LivingGallery } from "@/components/LivingGallery";
+import { MusicTastePicker } from "@/components/MusicTastePicker";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TastePicker } from "@/components/TastePicker";
 import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
@@ -26,7 +29,7 @@ import { audioEngine } from "@/lib/audio-engine";
 import { pickSurpriseBook } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
 import type { LibriVoxMatchMap } from "@/types/literature";
-import type { ArtTastes, UserTastes } from "@/types/state";
+import type { ArtTastes, MusicTastes, UserTastes } from "@/types/state";
 
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
@@ -107,6 +110,7 @@ function AlexandriaWorkspace({
   const [surpriseBuilding, setSurpriseBuilding] = useState(false);
   const [editingTastes, setEditingTastes] = useState(false);
   const [editingArtTastes, setEditingArtTastes] = useState(false);
+  const [editingMusicTastes, setEditingMusicTastes] = useState(false);
   const [savingTastes, setSavingTastes] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null);
@@ -186,6 +190,17 @@ function AlexandriaWorkspace({
     try {
       await patchState({ artTastes });
       setEditingArtTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
+
+  const handleSaveMusicTastes = async (musicTastes: MusicTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ musicTastes });
+      setEditingMusicTastes(false);
       handleResetBookcase();
     } finally {
       setSavingTastes(false);
@@ -313,11 +328,27 @@ function AlexandriaWorkspace({
     state !== null &&
     (!hasSavedArtTastes || editingArtTastes);
 
+  const hasSavedMusicTastes = Boolean(state?.musicTastes?.completed);
+  const showMusicTastePicker =
+    activeWing === "music" &&
+    isAuthenticated &&
+    isAllowed &&
+    !hasRefreshError &&
+    stateStatus === "ready" &&
+    state !== null &&
+    (!hasSavedMusicTastes || editingMusicTastes);
+
   return (
     <div className="relative min-h-screen">
-      {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wing for mobile GPU) */}
+      {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wings for mobile GPU) */}
       {activeWing === "art" ? (
         <LivingGallery
+          zoomTrigger={zoomTrigger}
+          resultCount={litResultCount}
+          spotlightMode={spotlightMode}
+        />
+      ) : activeWing === "music" ? (
+        <LivingConservatory
           zoomTrigger={zoomTrigger}
           resultCount={litResultCount}
           spotlightMode={spotlightMode}
@@ -457,6 +488,31 @@ function AlexandriaWorkspace({
               editingArtTastes ? () => setEditingArtTastes(false) : undefined
             }
           />
+        ) : showMusicTastePicker ? (
+          <MusicTastePicker
+            initialTastes={state.musicTastes}
+            saving={savingTastes}
+            onSave={handleSaveMusicTastes}
+            onSkip={
+              editingMusicTastes ? () => setEditingMusicTastes(false) : undefined
+            }
+          />
+        ) : activeWing === "music" ? (
+          <div className="w-full self-start">
+            <ConservatoryConsole
+              state={state}
+              kindleConfigured={Boolean(state.kindleEmail)}
+              onPatchState={patchState}
+              onStateUpdated={applyState}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onStartSearchSequence={handleStartSearchSequence}
+              onResetConservatory={handleResetBookcase}
+              onEditMusicTastes={() => {
+                audioEngine.playClick();
+                setEditingMusicTastes(true);
+              }}
+            />
+          </div>
         ) : activeWing === "art" ? (
           <div
             className={`w-full self-start transition-opacity duration-300 ${

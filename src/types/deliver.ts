@@ -5,6 +5,7 @@ const ALLOWED_EPUB_PREFIXES = [
   "https://standardebooks.org/ebooks/",
   "https://www.gutenberg.org/",
   "https://gutenberg.pglaf.org/",
+  "https://www.mutopiaproject.org/ftp/",
 ];
 
 function isAllowedEpubUrl(url: string): boolean {

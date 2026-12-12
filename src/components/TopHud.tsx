@@ -2,7 +2,7 @@
 
 import { signOut } from "next-auth/react";
 
-export type ActiveWing = "literature" | "art";
+export type ActiveWing = "literature" | "art" | "music";
 
 interface TopHudProps {
   activeWing: ActiveWing;
@@ -76,6 +76,17 @@ export function TopHud({
               }`}
             >
               🖼️ GALLERY
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeWing("music")}
+              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
+                activeWing === "music"
+                  ? "bg-[#9C7828] text-[#120D0A]"
+                  : "text-[#B8A88A] hover:text-[#F4C44E]"
+              }`}
+            >
+              🎼 CONSERVATORY
             </button>
           </nav>
         )}

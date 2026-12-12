@@ -10,7 +10,8 @@
     "catalog:seed": "tsx scripts/seed-catalog.ts",
     "catalog:sync": "tsx scripts/sync-catalog.ts",
     "catalog:librivox": "tsx scripts/sync-librivox-matches.ts",
-    "catalog:art": "tsx scripts/seed-art-highlights.ts"
+    "catalog:art": "tsx scripts/seed-art-highlights.ts",
+    "catalog:mutopia": "tsx scripts/sync-mutopia.ts"
   },
   "dependencies": {
     "next": "^16.1.0",

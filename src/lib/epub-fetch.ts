@@ -208,10 +208,58 @@ function buildGutenbergCandidates(
  *   and falls back to scraping the canonical book page if needed.
  * - For Project Gutenberg: tries primary URL + pglaf mirror + noimages fallback.
  */
+function isValidPdfBinary(
+  buffer: Buffer,
+  contentType: string | null
+): boolean {
+  if (buffer.length < 5) return false;
+  if (looksLikeHtml(buffer)) return false;
+  const hasPdfMagic =
+    buffer[0] === 0x25 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x44 &&
+    buffer[3] === 0x46 &&
+    buffer[4] === 0x2d; // %PDF-
+  const hasPdfMime =
+    contentType?.toLowerCase().includes("application/pdf") ?? false;
+  return hasPdfMagic || hasPdfMime;
+}
+
+function isMutopiaPdfBook(book: DeliverBookInput): boolean {
+  return (
+    book.slug.startsWith("mutopia:") ||
+    book.epubUrl.startsWith("https://www.mutopiaproject.org/ftp/")
+  );
+}
+
 export async function fetchVerifiedEpub(
   book: DeliverBookInput,
   options?: { preferNoImages?: boolean }
 ): Promise<FetchedEpub> {
+  if (isMutopiaPdfBook(book)) {
+    const base = sanitizeEpubFilename(book.author, book.title).replace(
+      /\.epub$/i,
+      ""
+    );
+    const filename = `${base}.pdf`;
+    const response = await fetchWithTimeout(
+      book.epubUrl,
+      "application/pdf, application/octet-stream, */*"
+    );
+    if (!response.ok) {
+      throw new EpubFetchError(
+        `Could not download Mutopia PDF score for "${book.title}" (HTTP ${response.status}).`
+      );
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (!isValidPdfBinary(buffer, response.headers.get("content-type"))) {
+      throw new EpubFetchError(
+        `Downloaded score for "${book.title}" failed PDF verification.`
+      );
+    }
+    return { book, filename, buffer };
+  }
+
   const filename = sanitizeEpubFilename(book.author, book.title);
 
   if (isGutenbergBook(book)) {
