@@ -2,28 +2,54 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SessionProvider, useSession } from "next-auth/react";
+import { ArtTastePicker } from "@/components/ArtTastePicker";
+import { AudioPlayerProvider } from "@/components/AudioPlayerProvider";
 import { AuthGateCard } from "@/components/AuthGateCard";
 import { BookDetailModal } from "@/components/BookDetailModal";
 import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
+import { ConservatoryConsole } from "@/components/ConservatoryConsole";
+import { GalleryConsole } from "@/components/GalleryConsole";
+import {
+  GrandLobbyBackdrop,
+  GrandLobbyConsole,
+  type LobbyDestinationWing,
+  type LobbyTransitionPhase,
+} from "@/components/GrandLobby";
+import { GrandSearchConsole } from "@/components/GrandSearchConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
 import {
   LibraryStateProvider,
   useLibraryState,
 } from "@/components/LibraryStateProvider";
-import { LivingBookcase } from "@/components/LivingBookcase";
+import {
+  LivingBookcase,
+  type ReadingRoomFloor,
+} from "@/components/LivingBookcase";
+import {
+  LivingConservatory,
+  type ConservatoryRoom,
+} from "@/components/LivingConservatory";
+import { LivingGallery } from "@/components/LivingGallery";
+import { MusicTastePicker } from "@/components/MusicTastePicker";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TastePicker } from "@/components/TastePicker";
 import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
-import { TopHud } from "@/components/TopHud";
+import { TopHud, type ActiveWing } from "@/components/TopHud";
 import { audioEngine } from "@/lib/audio-engine";
 import { pickSurpriseBook } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
-import type { UserTastes } from "@/types/state";
+import type { LibriVoxMatchMap } from "@/types/literature";
+import type { ArtTastes, MusicTastes, UserTastes } from "@/types/state";
 
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
-  const { books, facets, loading: catalogLoading, error: catalogError } =
-    useCatalog();
+  const {
+    books,
+    librivoxMatches,
+    facets,
+    loading: catalogLoading,
+    error: catalogError,
+  } = useCatalog();
 
   const isAuthenticated = sessionStatus === "authenticated" && Boolean(session);
   const isAllowed = Boolean(session?.allowed);
@@ -40,6 +66,7 @@ function AlexandriaShell() {
         hasRefreshError={hasRefreshError}
         userEmail={session?.user?.email}
         books={books}
+        librivoxMatches={librivoxMatches}
         facets={facets}
         catalogLoading={catalogLoading}
         catalogError={catalogError}
@@ -55,6 +82,7 @@ interface WorkspaceProps {
   hasRefreshError: boolean;
   userEmail?: string | null;
   books: CatalogBook[];
+  librivoxMatches: LibriVoxMatchMap;
   facets: ReturnType<typeof useCatalog>["facets"];
   catalogLoading: boolean;
   catalogError: string | null;
@@ -67,6 +95,7 @@ function AlexandriaWorkspace({
   hasRefreshError,
   userEmail,
   books,
+  librivoxMatches,
   facets,
   catalogLoading,
   catalogError,
@@ -82,11 +111,22 @@ function AlexandriaWorkspace({
   } = useLibraryState();
 
   const [audioEnabled, setAudioEnabled] = useState(true);
+  const [activeWing, setActiveWing] = useState<ActiveWing>("lobby");
+  const [lobbyTransition, setLobbyTransition] =
+    useState<LobbyTransitionPhase | null>(null);
+  const [wingTransitionKey, setWingTransitionKey] = useState(0);
+  const [grandSearchQuery, setGrandSearchQuery] = useState("");
+  const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
+  const [conservatoryRoom, setConservatoryRoom] =
+    useState<ConservatoryRoom>("recordings");
+  const [vistaMode, setVistaMode] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(0);
   const [litResultCount, setLitResultCount] = useState<number | null>(null);
   const [spotlightMode, setSpotlightMode] = useState(false);
   const [surpriseBuilding, setSurpriseBuilding] = useState(false);
   const [editingTastes, setEditingTastes] = useState(false);
+  const [editingArtTastes, setEditingArtTastes] = useState(false);
+  const [editingMusicTastes, setEditingMusicTastes] = useState(false);
   const [savingTastes, setSavingTastes] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null);
@@ -142,6 +182,139 @@ function AlexandriaWorkspace({
         setLitResultCount(resultCount);
       }, 540);
       timersRef.current.push(t1);
+    },
+    [clearChoreographyTimers]
+  );
+
+  const isRoomWing = (w: ActiveWing): w is LobbyDestinationWing =>
+    w === "literature" || w === "art" || w === "music";
+
+  const handleChangeWing = useCallback(
+    (nextWing: ActiveWing) => {
+      if (nextWing === activeWing && !lobbyTransition) return;
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setVistaMode(false);
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setSelectedBook(null);
+
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReduced) {
+        setLobbyTransition(null);
+        setActiveWing(nextWing);
+        setWingTransitionKey((k) => k + 1);
+        return;
+      }
+
+      // Case 1: Wing A -> Wing B:
+      // Hide UI -> pull camera back out of Wing A into Grand Lobby -> immediately dive into Wing B!
+      if (isRoomWing(activeWing) && isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "pull_out", wing: activeWing });
+
+        const tDive = setTimeout(() => {
+          audioEngine.playWhoosh();
+          setLobbyTransition({ mode: "dive_in", wing: nextWing });
+        }, 520);
+
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 1040);
+
+        timersRef.current.push(tDive, tLand);
+        return;
+      }
+
+      // Case 2: Wing A -> Lobby (or Grand Search):
+      // Hide UI -> pull camera back out of Wing A into Grand Lobby!
+      if (isRoomWing(activeWing) && !isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "pull_out", wing: activeWing });
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 520);
+        timersRef.current.push(tLand);
+        return;
+      }
+
+      // Case 3: Lobby (or Grand Search) -> Wing B:
+      // Hide UI -> dive forward through Wing B's archway!
+      if (!isRoomWing(activeWing) && isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "dive_in", wing: nextWing });
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 520);
+        timersRef.current.push(tLand);
+        return;
+      }
+
+      setLobbyTransition(null);
+      setActiveWing(nextWing);
+      setWingTransitionKey((k) => k + 1);
+    },
+    [activeWing, lobbyTransition, clearChoreographyTimers]
+  );
+
+  const handleGrandSearchFromLobby = useCallback(
+    (q: string) => {
+      setGrandSearchQuery(q);
+      handleChangeWing("search");
+    },
+    [handleChangeWing]
+  );
+
+  const handleSaveArtTastes = async (artTastes: ArtTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ artTastes });
+      setEditingArtTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
+
+  const handleSaveMusicTastes = async (musicTastes: MusicTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ musicTastes });
+      setEditingMusicTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
+
+  const handleChangeConservatoryRoom = useCallback(
+    (nextRoom: ConservatoryRoom) => {
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setConservatoryRoom(nextRoom);
+    },
+    [clearChoreographyTimers]
+  );
+
+  const handleChangeFloor = useCallback(
+    (nextFloor: ReadingRoomFloor) => {
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setVistaMode(false);
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setFloor(nextFloor);
     },
     [clearChoreographyTimers]
   );
@@ -236,6 +409,7 @@ function AlexandriaWorkspace({
   );
 
   const showTastePicker =
+    activeWing === "literature" &&
     isAuthenticated &&
     isAllowed &&
     !hasRefreshError &&
@@ -243,37 +417,119 @@ function AlexandriaWorkspace({
     state !== null &&
     (!hasSavedTastes || editingTastes);
 
+  const hasSavedArtTastes = Boolean(state?.artTastes?.completed);
+  const showArtTastePicker =
+    activeWing === "art" &&
+    isAuthenticated &&
+    isAllowed &&
+    !hasRefreshError &&
+    stateStatus === "ready" &&
+    state !== null &&
+    (!hasSavedArtTastes || editingArtTastes);
+
+  const hasSavedMusicTastes = Boolean(state?.musicTastes?.completed);
+  const showMusicTastePicker =
+    activeWing === "music" &&
+    isAuthenticated &&
+    isAllowed &&
+    !hasRefreshError &&
+    stateStatus === "ready" &&
+    state !== null &&
+    (!hasSavedMusicTastes || editingMusicTastes);
+
   return (
     <div className="relative min-h-screen">
-      {/* Ambient Living 8-Bit Bookcase (z-index: 1) */}
-      <LivingBookcase
-        zoomTrigger={zoomTrigger}
-        resultCount={litResultCount}
-        spotlightMode={spotlightMode}
-      />
+      {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wings for mobile GPU) */}
+      {lobbyTransition || activeWing === "lobby" || activeWing === "search" ? (
+        <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+          <GrandLobbyBackdrop transitionPhase={lobbyTransition} />
+        </div>
+      ) : (
+        <div
+          key={`${activeWing}-${wingTransitionKey}`}
+          className="animate-wing-enter pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+        >
+          {activeWing === "art" ? (
+            <LivingGallery
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          ) : activeWing === "music" ? (
+            <LivingConservatory
+              room={conservatoryRoom}
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          ) : (
+            <LivingBookcase
+              floor={floor}
+              vistaMode={vistaMode}
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Vista Mode Exit Pill */}
+      {vistaMode && (
+        <div className="fixed left-4 top-4 z-40">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setVistaMode(false);
+            }}
+            className="pixel-btn bg-[#1E1019]/90 px-3.5 py-2 font-pixel text-[9px] text-[#F4C44E] shadow-[0_4px_20px_rgba(0,0,0,0.75)]"
+          >
+            ← RETURN TO LOFT
+          </button>
+        </div>
+      )}
 
       {/* Top HUD Bar */}
-      <TopHud
-        isAuthenticated={isAuthenticated}
-        isAllowed={isAllowed && !hasRefreshError}
-        userEmail={userEmail}
-        kindleConfigured={Boolean(state?.kindleEmail)}
-        tbrCount={state?.tbr.length ?? 0}
-        sentCount={Object.keys(state?.sent ?? {}).length}
-        audioEnabled={audioEnabled}
-        onToggleAudio={handleToggleAudio}
-        onOpenSettings={() => {
-          audioEngine.playClick();
-          setSettingsOpen(true);
-        }}
-        onLogoClick={() => {
-          setEditingTastes(false);
-          setSelectedBook(null);
-        }}
-      />
+      <div
+        className={`transition-opacity duration-500 ${
+          vistaMode ? "pointer-events-none opacity-0" : "opacity-100"
+        }`}
+      >
+        <TopHud
+          activeWing={activeWing}
+          onChangeWing={handleChangeWing}
+          isAuthenticated={isAuthenticated}
+          isAllowed={isAllowed && !hasRefreshError}
+          userEmail={userEmail}
+          kindleConfigured={Boolean(state?.kindleEmail)}
+          tbrCount={state?.tbr.length ?? 0}
+          sentCount={Object.keys(state?.sent ?? {}).length}
+          audioEnabled={audioEnabled}
+          onToggleAudio={handleToggleAudio}
+          onOpenSettings={() => {
+            audioEngine.playClick();
+            setSettingsOpen(true);
+          }}
+          onLogoClick={() => {
+            setEditingTastes(false);
+            setEditingArtTastes(false);
+            setEditingMusicTastes(false);
+            setSelectedBook(null);
+            setVistaMode(false);
+            handleChangeWing("lobby");
+          }}
+        />
+      </div>
 
       {/* Foreground Interactive Layer */}
-      <main className="relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8">
+      <main
+        className={`relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8 transition-opacity duration-300 ${
+          vistaMode || lobbyTransition !== null
+            ? "pointer-events-none opacity-0"
+            : "opacity-100"
+        }`}
+      >
         {sessionStatus === "loading" ? (
           <div className="pixel-panel px-6 py-5 text-center">
             <p className="font-pixel text-[10px] text-[#F4C44E]">
@@ -328,6 +584,26 @@ function AlexandriaWorkspace({
               RETRY SYNC
             </button>
           </div>
+        ) : activeWing === "lobby" ? (
+          <GrandLobbyConsole
+            bookCount={books.length}
+            onEnterWing={(wing) => handleChangeWing(wing)}
+            onGrandSearch={handleGrandSearchFromLobby}
+          />
+        ) : activeWing === "search" ? (
+          <div className="w-full self-start">
+            <GrandSearchConsole
+              initialQuery={grandSearchQuery}
+              books={books}
+              state={state}
+              onPatchState={patchState}
+              onSelectBook={(book) => {
+                audioEngine.playClick();
+                setSelectedBook(book);
+              }}
+              onOpenWing={(wing) => handleChangeWing(wing)}
+            />
+          </div>
         ) : showTastePicker ? (
           <TastePicker
             facets={facets}
@@ -338,6 +614,101 @@ function AlexandriaWorkspace({
               editingTastes ? () => setEditingTastes(false) : undefined
             }
           />
+        ) : showArtTastePicker ? (
+          <ArtTastePicker
+            initialTastes={state.artTastes}
+            saving={savingTastes}
+            onSave={handleSaveArtTastes}
+            onSkip={
+              editingArtTastes ? () => setEditingArtTastes(false) : undefined
+            }
+          />
+        ) : showMusicTastePicker ? (
+          <MusicTastePicker
+            initialTastes={state.musicTastes}
+            saving={savingTastes}
+            onSave={handleSaveMusicTastes}
+            onSkip={
+              editingMusicTastes ? () => setEditingMusicTastes(false) : undefined
+            }
+          />
+        ) : activeWing === "music" ? (
+          <div
+            className={`w-full self-start transition-opacity duration-300 ${
+              surpriseBuilding
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+            }`}
+          >
+            <ConservatoryConsole
+              room={conservatoryRoom}
+              onChangeRoom={handleChangeConservatoryRoom}
+              state={state}
+              kindleConfigured={Boolean(state.kindleEmail)}
+              onPatchState={patchState}
+              onStateUpdated={applyState}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onStartSearchSequence={handleStartSearchSequence}
+              onStartMusicSurprise={() => {
+                clearChoreographyTimers();
+                audioEngine.playWhoosh();
+                setSpotlightMode(false);
+                setLitResultCount(null);
+                setSurpriseBuilding(true);
+                setZoomTrigger((n) => n + 1);
+                const tSpot = setTimeout(() => {
+                  setSpotlightMode(true);
+                }, 620);
+                timersRef.current.push(tSpot);
+              }}
+              onEndMusicSurprise={() => {
+                clearChoreographyTimers();
+                setSpotlightMode(false);
+                setSurpriseBuilding(false);
+              }}
+              onResetConservatory={handleResetBookcase}
+              onEditMusicTastes={() => {
+                audioEngine.playClick();
+                setEditingMusicTastes(true);
+              }}
+            />
+          </div>
+        ) : activeWing === "art" ? (
+          <div
+            className={`w-full self-start transition-opacity duration-300 ${
+              surpriseBuilding
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+            }`}
+          >
+            <GalleryConsole
+              state={state}
+              onPatchState={patchState}
+              onStartSearchSequence={handleStartSearchSequence}
+              onStartArtSurprise={() => {
+                clearChoreographyTimers();
+                audioEngine.playWhoosh();
+                setSpotlightMode(false);
+                setLitResultCount(null);
+                setSurpriseBuilding(true);
+                setZoomTrigger((n) => n + 1);
+                const tSpot = setTimeout(() => {
+                  setSpotlightMode(true);
+                }, 620);
+                timersRef.current.push(tSpot);
+              }}
+              onEndArtSurprise={() => {
+                clearChoreographyTimers();
+                setSpotlightMode(false);
+                setSurpriseBuilding(false);
+              }}
+              onResetGallery={handleResetBookcase}
+              onEditArtTastes={() => {
+                audioEngine.playClick();
+                setEditingArtTastes(true);
+              }}
+            />
+          </div>
         ) : (
           <div
             className={`w-full self-start transition-opacity duration-300 ${
@@ -347,9 +718,14 @@ function AlexandriaWorkspace({
             }`}
           >
             <LibraryConsole
+              floor={floor}
+              onChangeFloor={handleChangeFloor}
+              onEnterVista={() => setVistaMode(true)}
               books={books}
+              librivoxMatches={librivoxMatches}
               facets={facets}
               state={state}
+              kindleConfigured={Boolean(state.kindleEmail)}
               onStartSearchSequence={handleStartSearchSequence}
               onResetBookcase={handleResetBookcase}
               onSelectBook={(book) => {
@@ -362,6 +738,8 @@ function AlexandriaWorkspace({
                 audioEngine.playClick();
                 setEditingTastes(true);
               }}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onStateUpdated={applyState}
             />
           </div>
         )}
@@ -376,8 +754,11 @@ function AlexandriaWorkspace({
         book={selectedBook}
         inTbr={Boolean(selectedBook && state?.tbr.includes(selectedBook.slug))}
         sentRecord={selectedBook ? state?.sent[selectedBook.slug] : undefined}
+        audiobookMatch={
+          selectedBook ? librivoxMatches[selectedBook.slug] : undefined
+        }
         kindleConfigured={Boolean(state?.kindleEmail)}
-        driveFolderName={state?.driveFolderName}
+        driveFolderName={state?.wingFolders?.books?.name ?? state?.driveFolderName}
         onClose={() => setSelectedBook(null)}
         onToggleTbr={(slug) => void handleToggleTbr(slug)}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -402,9 +783,11 @@ function AlexandriaWorkspace({
 export function AlexandriaApp() {
   return (
     <SessionProvider>
-      <CatalogProvider>
-        <AlexandriaShell />
-      </CatalogProvider>
+      <AudioPlayerProvider>
+        <CatalogProvider>
+          <AlexandriaShell />
+        </CatalogProvider>
+      </AudioPlayerProvider>
     </SessionProvider>
   );
 }

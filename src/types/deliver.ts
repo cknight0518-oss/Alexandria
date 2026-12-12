@@ -1,6 +1,17 @@
 import { z } from "zod";
 import type { DeliveryDestination, LibraryState } from "@/types/state";
 
+const ALLOWED_EPUB_PREFIXES = [
+  "https://standardebooks.org/ebooks/",
+  "https://www.gutenberg.org/",
+  "https://gutenberg.pglaf.org/",
+  "https://www.mutopiaproject.org/ftp/",
+];
+
+function isAllowedEpubUrl(url: string): boolean {
+  return ALLOWED_EPUB_PREFIXES.some((prefix) => url.startsWith(prefix));
+}
+
 export const DeliverBookSchema = z.object({
   slug: z.string().min(1).max(200),
   title: z.string().min(1).max(300),
@@ -8,10 +19,17 @@ export const DeliverBookSchema = z.object({
   epubUrl: z
     .string()
     .url()
-    .startsWith(
-      "https://standardebooks.org/ebooks/",
-      "epubUrl must point to https://standardebooks.org/ebooks/"
-    ),
+    .refine(isAllowedEpubUrl, {
+      message:
+        "epubUrl must point to standardebooks.org or gutenberg.org",
+    }),
+  fallbackEpubUrl: z
+    .string()
+    .url()
+    .refine(isAllowedEpubUrl, {
+      message: "fallbackEpubUrl must point to an allowed public-domain source",
+    })
+    .optional(),
 });
 
 export const DeliverSchema = z

@@ -23,6 +23,7 @@ class AlexandriaAudioEngine {
   private loopTimer: ReturnType<typeof setInterval> | null = null;
   private step = 0;
   private enabled = false;
+  private externalPlaybackActive = false;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -42,7 +43,8 @@ class AlexandriaAudioEngine {
       this.sfxGain.gain.value = 0.11;
       this.sfxGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === "suspended") {
+    const state = this.ctx.state as AudioContextState | "interrupted";
+    if (state === "suspended" || state === "interrupted") {
       void this.ctx.resume();
     }
     return this.ctx;
@@ -81,10 +83,24 @@ class AlexandriaAudioEngine {
 
   public setEnabled(next: boolean): void {
     this.enabled = next;
-    if (next) {
+    if (next && !this.externalPlaybackActive) {
       this.startLoop();
     } else {
       this.stopLoop();
+    }
+  }
+
+  /**
+   * Automatically pauses the 8-bit chiptune ambience while an external track
+   * (LibriVox audiobook preview or Conservatory recording) is playing, and
+   * resumes it cleanly when playback pauses or stops.
+   */
+  public setExternalPlaybackActive(active: boolean): void {
+    this.externalPlaybackActive = active;
+    if (active) {
+      this.stopLoop();
+    } else if (this.enabled) {
+      this.startLoop();
     }
   }
 

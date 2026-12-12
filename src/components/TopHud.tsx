@@ -2,7 +2,19 @@
 
 import { signOut } from "next-auth/react";
 
+export type ActiveWing = "lobby" | "literature" | "art" | "music" | "search";
+
+const WING_OPTIONS: Array<{ id: ActiveWing; label: string; shortLabel: string }> = [
+  { id: "lobby", label: "🏛️ LOBBY", shortLabel: "🏛️ Lobby" },
+  { id: "literature", label: "📖 READING", shortLabel: "📖 Reading Room" },
+  { id: "art", label: "🖼️ GALLERY", shortLabel: "🖼️ Gallery" },
+  { id: "music", label: "🎼 CONSERVATORY", shortLabel: "🎼 Conservatory" },
+  { id: "search", label: "✦ SEARCH", shortLabel: "✦ Grand Search" },
+];
+
 interface TopHudProps {
+  activeWing: ActiveWing;
+  onChangeWing: (wing: ActiveWing) => void;
   isAuthenticated: boolean;
   isAllowed: boolean;
   userEmail?: string | null;
@@ -16,6 +28,8 @@ interface TopHudProps {
 }
 
 export function TopHud({
+  activeWing,
+  onChangeWing,
   isAuthenticated,
   isAllowed,
   userEmail,
@@ -36,13 +50,59 @@ export function TopHud({
           className="group flex items-center gap-2.5 text-left focus:outline-none"
           title="Return to Alexandria console"
         >
-          <span className="inline-flex h-7 w-7 items-center justify-center border-2 border-[#F4C44E] bg-[#2A1B12] font-pixel text-[11px] text-[#F4C44E] shadow-[0_0_10px_rgba(244,196,78,0.28)]">
-            A
+          <span className="inline-flex h-8 w-8 items-center justify-center overflow-hidden border-2 border-[#F4C44E] bg-[#120D0A] shadow-[0_0_12px_rgba(244,196,78,0.4)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/alexandria-logo.png"
+              alt="Alexandria Lighthouse Logo"
+              width={32}
+              height={32}
+              className="h-full w-full object-cover"
+            />
           </span>
           <span className="font-pixel text-xs tracking-widest text-[#F4C44E] group-hover:text-[#FFF1B8] sm:text-sm">
             ALEXANDRIA
           </span>
         </button>
+
+        {isAuthenticated && isAllowed && (
+          <>
+            {/* Desktop compact wing pills */}
+            <nav
+              aria-label="Library Wings"
+              className="hidden items-center gap-1 border border-[#9C7828]/75 bg-[#120D0A] p-0.5 md:flex"
+            >
+              {WING_OPTIONS.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => onChangeWing(w.id)}
+                  className={`px-2 py-1 font-pixel text-[8px] transition-colors ${
+                    activeWing === w.id
+                      ? "bg-[#9C7828] text-[#120D0A]"
+                      : "text-[#B8A88A] hover:text-[#F4C44E]"
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Mobile single-row wing dropdown */}
+            <select
+              aria-label="Switch Library Wing"
+              value={activeWing}
+              onChange={(e) => onChangeWing(e.target.value as ActiveWing)}
+              className="border border-[#9C7828] bg-[#120D0A] px-2 py-1 text-xs text-[#F4C44E] focus:border-[#F4C44E] focus:outline-none md:hidden"
+            >
+              {WING_OPTIONS.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.shortLabel}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {isAuthenticated && isAllowed && (

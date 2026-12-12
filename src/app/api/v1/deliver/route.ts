@@ -5,6 +5,7 @@ import {
   DriveApiError,
   mutateLibraryState,
   readLibraryState,
+  resolveWingDriveFolder,
 } from "@/lib/drive-state";
 import { uploadEpubToDrive } from "@/lib/drive-upload";
 import {
@@ -87,8 +88,33 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const targetDriveFolderId = initialState.driveFolderId || folderId;
-  const targetDriveFolderLabel = initialState.driveFolderName || "Standard Ebooks";
+  // Resolve target Books folder (custom wingFolders.books -> v1 driveFolderId -> auto /Books subfolder)
+  let targetDriveFolderId = initialState.driveFolderId || folderId;
+  let targetDriveFolderLabel = initialState.driveFolderName || "Standard Ebooks";
+  let cacheBooksSubfolder: { id: string; name: string } | null = null;
+
+  if (saveToDrive) {
+    try {
+      const resolved = await resolveWingDriveFolder({
+        accessToken,
+        state: initialState,
+        rootFolderId: folderId,
+        wing: "books",
+      });
+      targetDriveFolderId = resolved.folderId;
+      targetDriveFolderLabel = resolved.folderName;
+      if (resolved.shouldCache) {
+        cacheBooksSubfolder = { id: resolved.folderId, name: resolved.folderName };
+      }
+    } catch (err) {
+      console.error("[api/v1/deliver] Failed to resolve Books Drive folder:", err);
+      return apiError(
+        502,
+        "DRIVE_SYNC_FAILED",
+        "Failed to resolve your Google Drive Books folder."
+      );
+    }
+  }
 
   if (
     sendToKindle &&
@@ -127,8 +153,28 @@ export async function POST(request: NextRequest) {
   }
 
   // 3. 18 MB Raw Attachment Guard (only applies when emailing to Kindle)
+  // If a Gutenberg illustrated EPUB pushes us over 18 MB, automatically retry its lighter no-images edition.
   if (sendToKindle) {
-    const totalBytes = fetched.reduce((sum, item) => sum + item.buffer.length, 0);
+    let totalBytes = fetched.reduce((sum, item) => sum + item.buffer.length, 0);
+    if (totalBytes > MAX_RAW_ATTACHMENT_BYTES) {
+      for (let i = 0; i < fetched.length; i++) {
+        const item = fetched[i];
+        if (item.book.slug.startsWith("gutenberg:") || item.book.fallbackEpubUrl) {
+          try {
+            const lighter = await fetchVerifiedEpub(item.book, {
+              preferNoImages: true,
+            });
+            if (lighter.buffer.length < item.buffer.length) {
+              fetched[i] = lighter;
+            }
+          } catch {
+            // Keep original buffer if lighter variant unavailable
+          }
+        }
+      }
+      totalBytes = fetched.reduce((sum, item) => sum + item.buffer.length, 0);
+    }
+
     if (totalBytes > MAX_RAW_ATTACHMENT_BYTES) {
       if (saveToDrive) {
         try {
@@ -236,6 +282,16 @@ export async function POST(request: NextRequest) {
   try {
     const updated = await mutateLibraryState(accessToken, (current) => {
       const next = structuredClone(current);
+      if (cacheBooksSubfolder && !next.wingFolders?.books) {
+        next.wingFolders = {
+          ...(next.wingFolders ?? {}),
+          books: {
+            id: cacheBooksSubfolder.id,
+            name: cacheBooksSubfolder.name,
+            isCustom: false,
+          },
+        };
+      }
       for (const item of fetched) {
         const driveFileId = driveFileIds.get(item.book.slug);
         next.sent[item.book.slug] = {
