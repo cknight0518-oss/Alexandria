@@ -4,11 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export type ReadingRoomFloor = "audiobooks" | "curated" | "deep_stacks";
 
-// Top-to-bottom slot index inside the 300vh vertical tower
+// Top-to-bottom slot index inside the 500vh towering vertical shaft:
+// 0 = Upper Listening Loft (0vh)
+// 1 = Upper Mezzanine Rafters & Clerestory Shaft (100vh)
+// 2 = Main Floor Warm Bookcase (200vh)
+// 3 = Subterranean Stone Arch Vault Shaft (300vh)
+// 4 = Deep Stacks Subterranean Vaults (400vh)
 const FLOOR_SLOT_INDEX: Record<ReadingRoomFloor, number> = {
-  audiobooks: 0, // 0vh   — Top Floor: Upper Listening Loft
-  curated: 1, // 100vh — Middle Floor: Main Floor Bookcase
-  deep_stacks: 2, // 200vh — Bottom Floor: Subterranean Deep Vaults
+  audiobooks: 0,
+  curated: 2,
+  deep_stacks: 4,
 };
 
 interface SpineSpec {
@@ -40,15 +45,16 @@ const SPINE_PALETTE: Array<{
   { color: "#5A2A27", deepColor: "#202230", accent: "#C29538", deepAccent: "#7FA5B8" },
 ];
 
+// Vast 8-direction travel vectors across the massive -680px wall of shelves
 const DIRECTIONS_8: Array<{ x: number; y: number; angle: number }> = [
-  { x: 0, y: -190, angle: 90 },
-  { x: 170, y: -150, angle: 135 },
-  { x: 210, y: 0, angle: 0 },
-  { x: 170, y: 150, angle: 45 },
-  { x: 0, y: 190, angle: 90 },
-  { x: -170, y: 150, angle: 135 },
-  { x: -210, y: 0, angle: 0 },
-  { x: -170, y: -150, angle: 45 },
+  { x: 0, y: -560, angle: 90 },
+  { x: 520, y: -460, angle: 135 },
+  { x: 600, y: 0, angle: 0 },
+  { x: 520, y: 460, angle: 45 },
+  { x: 0, y: 560, angle: 90 },
+  { x: -520, y: 460, angle: 135 },
+  { x: -600, y: 0, angle: 0 },
+  { x: -520, y: -460, angle: 45 },
 ];
 
 function seededRandom(seed: number): () => number {
@@ -60,8 +66,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-const SHELF_ROWS = 6;
-const SPINES_PER_ROW = 34;
+const SHELF_ROWS = 12;
+const SPINES_PER_ROW = 68;
 
 function generateShelves(): SpineSpec[][] {
   const rand = seededRandom(42019);
@@ -93,11 +99,12 @@ function generateShelves(): SpineSpec[][] {
 const STATIC_SHELVES = generateShelves();
 const TOTAL_SPINES = SHELF_ROWS * SPINES_PER_ROW;
 
+// Central spines visible in the viewport for Spotlight mode
 const CENTER_SPINE_IDS: number[] = STATIC_SHELVES.flat()
-  .filter((s) => s.row >= 2 && s.row <= 3 && s.col >= 11 && s.col <= 22)
+  .filter((s) => s.row >= 4 && s.row <= 7 && s.col >= 24 && s.col <= 44)
   .map((s) => s.id);
 
-const DUST_MOTES = Array.from({ length: 14 }, (_, idx) => {
+const DUST_MOTES = Array.from({ length: 16 }, (_, idx) => {
   const rand = seededRandom(9001 + idx * 73);
   return {
     id: idx,
@@ -109,7 +116,7 @@ const DUST_MOTES = Array.from({ length: 14 }, (_, idx) => {
   };
 });
 
-const VISTA_STARS = Array.from({ length: 34 }, (_, idx) => {
+const VISTA_STARS = Array.from({ length: 38 }, (_, idx) => {
   const rand = seededRandom(55109 + idx * 41);
   return {
     id: idx,
@@ -123,10 +130,106 @@ const VISTA_STARS = Array.from({ length: 34 }, (_, idx) => {
 
 export function computeLitSpineCount(resultCount: number | null): number {
   if (resultCount === null || resultCount <= 0) return 0;
-  if (resultCount <= 5) return Math.min(6, Math.max(4, resultCount + 2));
-  if (resultCount <= 25) return 8 + Math.floor((resultCount - 5) / 4);
-  if (resultCount <= 120) return 14 + Math.floor((resultCount - 25) / 14);
-  return Math.min(28, 20 + Math.floor((resultCount - 120) / 80));
+  if (resultCount <= 5) return Math.min(10, Math.max(6, resultCount + 4));
+  if (resultCount <= 25) return 14 + Math.floor((resultCount - 5) / 3);
+  if (resultCount <= 120) return 24 + Math.floor((resultCount - 25) / 8);
+  return Math.min(54, 36 + Math.floor((resultCount - 120) / 50));
+}
+
+/** Atmospheric 100vh transitional shaft between Upper Listening Loft and Main Floor */
+function UpperMezzanineShaft() {
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#190F14]">
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, #24121B 0%, #1C1113 48%, #1C120B 100%)",
+        }}
+      />
+      {/* Tall vertical wooden library columns & mezzanine balusters */}
+      <div
+        className="absolute inset-0 opacity-65"
+        style={{
+          background:
+            "repeating-linear-gradient(90deg, transparent 0px, transparent 110px, #351E18 110px, #351E18 134px, #120908 134px, #120908 140px)",
+        }}
+      />
+      {/* Horizontal mezzanine landing beams */}
+      <div className="absolute inset-x-0 top-[28%] h-5 border-y-2 border-[#9C7828]/50 bg-[#2E1A15]" />
+      <div className="absolute inset-x-0 top-[68%] h-5 border-y-2 border-[#9C7828]/50 bg-[#362016]" />
+      {/* Warm hanging brass lanterns */}
+      {[20, 50, 80].map((pct) => (
+        <div
+          key={pct}
+          className="absolute top-[42%] flex flex-col items-center"
+          style={{ left: `${pct}%`, transform: "translateX(-50%)" }}
+        >
+          <div className="h-16 w-0.5 bg-[#9C7828]/60" />
+          <div
+            className="h-24 w-24 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(244,196,78,0.34) 0%, rgba(244,196,78,0.08) 48%, transparent 74%)",
+            }}
+          />
+          <div className="-mt-14 h-5 w-4 border border-[#F4C44E] bg-[#FFF3B0]/85" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Atmospheric 100vh subterranean stone descent shaft between Main Floor and Deep Stacks */
+function SubterraneanVaultShaft() {
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#0A1018]">
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, #1C120B 0%, #111822 45%, #070B12 100%)",
+        }}
+      />
+      {/* Descending masonry stone blocks */}
+      <div
+        className="absolute inset-0 opacity-45"
+        style={{
+          background:
+            "repeating-linear-gradient(0deg, transparent 0px, transparent 44px, rgba(74,117,138,0.22) 44px, rgba(74,117,138,0.22) 48px)",
+        }}
+      />
+      {/* Heavy iron & stone vault pillars */}
+      <div
+        className="absolute inset-0 opacity-75"
+        style={{
+          background:
+            "repeating-linear-gradient(90deg, transparent 0px, transparent 140px, #121E2B 140px, #121E2B 172px, #05080D 172px, #05080D 178px)",
+        }}
+      />
+      {/* Vault arch crossbeams */}
+      <div className="absolute inset-x-0 top-[30%] h-6 border-y-2 border-[#4A758A]/55 bg-[#121F2D]" />
+      <div className="absolute inset-x-0 top-[70%] h-6 border-y-2 border-[#4A758A]/55 bg-[#0E1924]" />
+      {/* Cool cyan-teal iron vault lanterns */}
+      {[22, 50, 78].map((pct) => (
+        <div
+          key={pct}
+          className="absolute top-[45%] flex flex-col items-center"
+          style={{ left: `${pct}%`, transform: "translateX(-50%)" }}
+        >
+          <div className="h-16 w-0.5 bg-[#4A758A]/70" />
+          <div
+            className="h-28 w-28 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, rgba(103,212,232,0.32) 0%, rgba(69,150,173,0.09) 48%, transparent 74%)",
+            }}
+          />
+          <div className="-mt-16 h-5 w-4 border border-[#67D4E8] bg-[#CCF7FF]/85" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function UpperListeningLoft({
@@ -161,7 +264,7 @@ function UpperListeningLoft({
           vistaMode ? "scale-[1.06]" : "scale-100"
         }`}
       >
-        <div className="relative h-full max-h-[580px] w-full max-w-4xl overflow-hidden rounded-t-[160px] border-[10px] border-[#3C222B] bg-[#0B1026] shadow-[inset_0_0_50px_rgba(0,0,0,0.7),0_0_40px_rgba(244,196,78,0.12)] ring-2 ring-[#9C7828]/60">
+        <div className="relative h-full max-h-[600px] w-full max-w-4xl overflow-hidden rounded-t-[160px] border-[10px] border-[#3C222B] bg-[#0B1026] shadow-[inset_0_0_50px_rgba(0,0,0,0.7),0_0_40px_rgba(244,196,78,0.12)] ring-2 ring-[#9C7828]/60">
           <svg
             viewBox="0 0 320 200"
             preserveAspectRatio="xMidYMid slice"
@@ -351,11 +454,13 @@ function UpperListeningLoft({
 function BookcaseFloorScene({
   isDeep,
   offset,
+  zooming,
   litIds,
   spotlightMode,
 }: {
   isDeep: boolean;
   offset: { x: number; y: number };
+  zooming: boolean;
   litIds: Set<number>;
   spotlightMode: boolean;
 }) {
@@ -365,12 +470,15 @@ function BookcaseFloorScene({
         isDeep ? "bg-[#070B12]" : "bg-[#120D0A]"
       }`}
     >
-      {/* Tiled bookcase texture */}
+      {/* Vast -680px tiled bookcase wall for long-distance camera travel */}
       <div
-        className="absolute -inset-[260px] flex flex-col justify-between will-change-transform"
+        className="absolute -inset-[680px] flex flex-col justify-between will-change-transform"
         style={{
-          transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-          transition: "transform 620ms cubic-bezier(0.22, 1, 0.36, 1)",
+          transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${
+            zooming ? 0.94 : 1
+          })`,
+          transition:
+            "transform 980ms cubic-bezier(0.16, 1, 0.3, 1)",
           backfaceVisibility: "hidden",
           contain: "layout style paint",
         }}
@@ -637,16 +745,16 @@ export function LivingBookcase({
   spotlightMode = false,
 }: LivingBookcaseProps) {
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [zooming, setZooming] = useState(false);
   const [streakAngle, setStreakAngle] = useState<number>(0);
   const [streakKey, setStreakKey] = useState<number>(0);
   const [settledFloor, setSettledFloor] = useState<ReadingRoomFloor>(floor);
 
   const travelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const zoomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const traveling = settledFloor !== floor;
 
-  // Physical vertical camera flight between floors:
-  // `traveling` is true synchronously on the very first frame `floor` changes,
-  // so both departure and destination floors stay mounted throughout the 900ms glide.
+  // Physical multi-story vertical camera flight (200vh per floor, 400vh Loft <-> Deep Stacks)
   useEffect(() => {
     if (settledFloor === floor) return;
 
@@ -656,24 +764,40 @@ export function LivingBookcase({
     if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     travelTimerRef.current = setTimeout(() => {
       setSettledFloor(floor);
-    }, 950);
+    }, 1450);
 
     return () => {
       if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     };
   }, [floor, settledFloor]);
 
-  // 8-direction zoom on search
+  // Vast 8-direction search travel: always flies far across the giant -680px wall
   useEffect(() => {
     if (zoomTrigger === 0) return;
-    const dir =
-      DIRECTIONS_8[Math.floor(Math.random() * DIRECTIONS_8.length)];
-    setOffset((prev) => ({
-      x: Math.max(-210, Math.min(210, prev.x * 0.15 + dir.x)),
-      y: Math.max(-190, Math.min(190, prev.y * 0.15 + dir.y)),
-    }));
-    setStreakAngle(dir.angle);
-    setStreakKey((k) => k + 1);
+
+    setOffset((prev) => {
+      // Pick a direction pointing away from our current quadrant so every search travels 600-1000px!
+      const farCandidates = DIRECTIONS_8.filter((d) => {
+        const dist = Math.hypot(d.x - prev.x, d.y - prev.y);
+        return dist >= 650;
+      });
+      const pool = farCandidates.length > 0 ? farCandidates : DIRECTIONS_8;
+      const dir = pool[Math.floor(Math.random() * pool.length)];
+
+      setStreakAngle(dir.angle);
+      setStreakKey((k) => k + 1);
+      return { x: dir.x, y: dir.y };
+    });
+
+    setZooming(true);
+    if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
+    zoomTimerRef.current = setTimeout(() => {
+      setZooming(false);
+    }, 520);
+
+    return () => {
+      if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
+    };
   }, [zoomTrigger]);
 
   const litIds = useMemo(() => {
@@ -691,7 +815,7 @@ export function LivingBookcase({
 
     const rand = seededRandom(1337 + zoomTrigger * 97 + (resultCount ?? 0) * 13);
     let guard = 0;
-    while (set.size < count && guard < 400) {
+    while (set.size < count && guard < 600) {
       guard++;
       set.add(Math.floor(rand() * TOTAL_SPINES));
     }
@@ -706,16 +830,16 @@ export function LivingBookcase({
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[1] overflow-hidden bg-[#070B12]"
     >
-      {/* 3-Story Vertical Camera Tower (300vh): physical vertical glide between floors */}
+      {/* Towering 5-Story Vertical Camera Tower (500vh) */}
       <div
-        className="relative h-[300vh] w-full will-change-transform"
+        className="relative h-[500vh] w-full will-change-transform"
         style={{
           transform: `translate3d(0, ${-activeSlot * 100}vh, 0)`,
-          transition: "transform 900ms cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: "transform 1380ms cubic-bezier(0.22, 1, 0.36, 1)",
           backfaceVisibility: "hidden",
         }}
       >
-        {/* Floor 0 (Top): Upper Listening Loft */}
+        {/* Slot 0 (0vh): Upper Listening Loft */}
         <div className="relative h-[100vh] w-full overflow-hidden">
           {(traveling || floor === "audiobooks") && (
             <UpperListeningLoft
@@ -723,30 +847,40 @@ export function LivingBookcase({
               isLit={floor === "audiobooks" && Boolean(resultCount && resultCount > 0)}
             />
           )}
-          {/* Heavy timber floor/ceiling beam separating Loft and Main Floor */}
           <div className="absolute inset-x-0 bottom-0 z-20 h-3 border-t-2 border-[#9C7828]/50 bg-[#261410] shadow-[0_6px_18px_rgba(0,0,0,0.85)]" />
         </div>
 
-        {/* Floor 1 (Middle): Main Floor Warm Bookcase */}
+        {/* Slot 1 (100vh): Upper Mezzanine Rafters Shaft (mounted only during flight) */}
+        <div className="relative h-[100vh] w-full overflow-hidden">
+          {traveling && <UpperMezzanineShaft />}
+        </div>
+
+        {/* Slot 2 (200vh): Main Floor Warm Bookcase */}
         <div className="relative h-[100vh] w-full overflow-hidden">
           {(traveling || floor === "curated") && (
             <BookcaseFloorScene
               isDeep={false}
               offset={floor === "curated" ? offset : { x: 0, y: 0 }}
+              zooming={floor === "curated" && zooming}
               litIds={floor === "curated" ? litIds : new Set()}
               spotlightMode={floor === "curated" && spotlightMode}
             />
           )}
-          {/* Heavy stone/iron vault slab separating Main Floor and Deep Stacks */}
           <div className="absolute inset-x-0 bottom-0 z-20 h-4 border-t-2 border-[#4A758A]/60 bg-[#101924] shadow-[0_8px_22px_rgba(0,0,0,0.92)]" />
         </div>
 
-        {/* Floor 2 (Bottom): Subterranean Deep Stacks Vault */}
+        {/* Slot 3 (300vh): Subterranean Stone Vault Descent Shaft (mounted only during flight) */}
+        <div className="relative h-[100vh] w-full overflow-hidden">
+          {traveling && <SubterraneanVaultShaft />}
+        </div>
+
+        {/* Slot 4 (400vh): Subterranean Deep Stacks Vault */}
         <div className="relative h-[100vh] w-full overflow-hidden">
           {(traveling || floor === "deep_stacks") && (
             <BookcaseFloorScene
               isDeep={true}
               offset={floor === "deep_stacks" ? offset : { x: 0, y: 0 }}
+              zooming={floor === "deep_stacks" && zooming}
               litIds={floor === "deep_stacks" ? litIds : new Set()}
               spotlightMode={false}
             />
@@ -754,15 +888,15 @@ export function LivingBookcase({
         </div>
       </div>
 
-      {/* Motion-blur speed streaks during vertical floor flight or search zoom */}
+      {/* Motion-blur speed streaks during vertical shaft flight or long-distance search zoom */}
       {streakKey > 0 && (
         <div
           key={streakKey}
           className="animate-zoom-streak absolute inset-0 z-30"
           style={{
             background: isDeep
-              ? `repeating-linear-gradient(${streakAngle}deg, transparent 0px, transparent 22px, rgba(103, 212, 232, 0.30) 25px, transparent 30px)`
-              : `repeating-linear-gradient(${streakAngle}deg, transparent 0px, transparent 22px, rgba(244, 196, 78, 0.34) 25px, transparent 30px)`,
+              ? `repeating-linear-gradient(${streakAngle}deg, transparent 0px, transparent 22px, rgba(103, 212, 232, 0.36) 25px, transparent 30px)`
+              : `repeating-linear-gradient(${streakAngle}deg, transparent 0px, transparent 22px, rgba(244, 196, 78, 0.38) 25px, transparent 30px)`,
           }}
         />
       )}

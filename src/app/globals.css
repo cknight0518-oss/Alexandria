@@ -305,7 +305,7 @@
 }
 
 .animate-zoom-streak {
-  animation: zoomStreak 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: zoomStreak 1050ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Vertical floor transition animations (dive down to Deep Stacks / fly up to Loft) */
