@@ -803,24 +803,52 @@ export function LivingBookcase({
   const litIds = useMemo(() => {
     const set = new Set<number>();
 
+    // Compute the exact (row, col) currently centered in the viewport after `offset`
+    const centerRow = Math.max(
+      1,
+      Math.min(SHELF_ROWS - 2, Math.round(4 - offset.y / 245))
+    );
+    const centerCol = Math.max(
+      4,
+      Math.min(SPINES_PER_ROW - 5, Math.round(SPINES_PER_ROW / 2 - offset.x / 31))
+    );
+
     if (spotlightMode) {
-      const idx =
-        Math.abs(zoomTrigger * 7 + 3) % Math.max(1, CENTER_SPINE_IDS.length);
-      set.add(CENTER_SPINE_IDS[idx]);
+      const visibleCenterSpines = STATIC_SHELVES.flat()
+        .filter(
+          (s) =>
+            Math.abs(s.row - centerRow) <= 1 &&
+            Math.abs(s.col - centerCol) <= 4
+        )
+        .map((s) => s.id);
+      const pool =
+        visibleCenterSpines.length > 0 ? visibleCenterSpines : CENTER_SPINE_IDS;
+      const idx = Math.abs(zoomTrigger * 7 + 3) % Math.max(1, pool.length);
+      set.add(pool[idx]);
       return set;
     }
 
     const count = computeLitSpineCount(resultCount);
     if (count === 0) return set;
 
+    // Guarantee glowing spines appear right in the visible viewport area
+    const visibleSpines = STATIC_SHELVES.flat()
+      .filter(
+        (s) =>
+          Math.abs(s.row - centerRow) <= 2 &&
+          Math.abs(s.col - centerCol) <= 18
+      )
+      .map((s) => s.id);
+
     const rand = seededRandom(1337 + zoomTrigger * 97 + (resultCount ?? 0) * 13);
+    const targetVisible = Math.min(count, visibleSpines.length);
     let guard = 0;
-    while (set.size < count && guard < 600) {
+    while (set.size < targetVisible && guard < 600) {
       guard++;
-      set.add(Math.floor(rand() * TOTAL_SPINES));
+      set.add(visibleSpines[Math.floor(rand() * visibleSpines.length)]);
     }
     return set;
-  }, [resultCount, zoomTrigger, spotlightMode]);
+  }, [resultCount, zoomTrigger, spotlightMode, offset.x, offset.y]);
 
   const activeSlot = FLOOR_SLOT_INDEX[floor];
   const isDeep = floor === "deep_stacks";
