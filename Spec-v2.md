@@ -42,7 +42,8 @@ Because the full public domain spans hundreds of thousands of works, v2 uses a *
   * All transitions honor `prefers-reduced-motion`.
 * **Mobile GPU Budget:** Off-screen living backdrops unmount immediately after the transition completes so only one animated room stays mounted in the DOM at a time.
 
-### B. Compact Top HUD & Wing Switcher
+### B. Compact Top HUD, Lighthouse Logo & Wing Switcher
+* **Brand Logo & PWA Icons:** 8-bit pixel-art **Lighthouse of Alexandria rising out of an open glowing book** (`public/alexandria-logo.png`, `src/app/icon.png` 512×512, `src/app/apple-icon.png` 180×180), clicking returns to the Grand Lobby.
 * Desktop (`>=640px`): Compact wing pill group (`🏛️ Lobby`, `📖 Reading Room`, `🖼️ Gallery`, `🎼 Conservatory`, `✦ Grand Search`) alongside existing `⚙ SETTINGS` and `♪ AUDIO`.
 * Mobile (`<640px`): Compact single-button Wing Switcher dropdown/drawer so the sticky HUD stays single-row and never crowds cards.
 
