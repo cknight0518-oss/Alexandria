@@ -381,7 +381,10 @@ function AlexandriaWorkspace({
   return (
     <div className="relative min-h-screen">
       {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wings for mobile GPU) */}
-      <div key={`${activeWing}-${wingTransitionKey}`} className="animate-wing-enter">
+      <div
+        key={`${activeWing}-${wingTransitionKey}`}
+        className="animate-wing-enter pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+      >
         {activeWing === "lobby" || activeWing === "search" ? (
           <GrandLobbyBackdrop divingWing={divingWing} />
         ) : activeWing === "art" ? (
