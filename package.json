@@ -9,7 +9,8 @@
     "lint": "next lint",
     "catalog:seed": "tsx scripts/seed-catalog.ts",
     "catalog:sync": "tsx scripts/sync-catalog.ts",
-    "catalog:librivox": "tsx scripts/sync-librivox-matches.ts"
+    "catalog:librivox": "tsx scripts/sync-librivox-matches.ts",
+    "catalog:art": "tsx scripts/seed-art-highlights.ts"
   },
   "dependencies": {
     "next": "^16.1.0",

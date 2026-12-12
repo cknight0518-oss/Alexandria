@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SessionProvider, useSession } from "next-auth/react";
+import { ArtTastePicker } from "@/components/ArtTastePicker";
 import { AudioPlayerProvider } from "@/components/AudioPlayerProvider";
 import { AuthGateCard } from "@/components/AuthGateCard";
 import { BookDetailModal } from "@/components/BookDetailModal";
 import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
+import { GalleryConsole } from "@/components/GalleryConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
 import {
   LibraryStateProvider,
@@ -15,15 +17,16 @@ import {
   LivingBookcase,
   type ReadingRoomFloor,
 } from "@/components/LivingBookcase";
+import { LivingGallery } from "@/components/LivingGallery";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TastePicker } from "@/components/TastePicker";
 import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
-import { TopHud } from "@/components/TopHud";
+import { TopHud, type ActiveWing } from "@/components/TopHud";
 import { audioEngine } from "@/lib/audio-engine";
 import { pickSurpriseBook } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
 import type { LibriVoxMatchMap } from "@/types/literature";
-import type { UserTastes } from "@/types/state";
+import type { ArtTastes, UserTastes } from "@/types/state";
 
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
@@ -95,6 +98,7 @@ function AlexandriaWorkspace({
   } = useLibraryState();
 
   const [audioEnabled, setAudioEnabled] = useState(true);
+  const [activeWing, setActiveWing] = useState<ActiveWing>("literature");
   const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
   const [vistaMode, setVistaMode] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(0);
@@ -102,6 +106,7 @@ function AlexandriaWorkspace({
   const [spotlightMode, setSpotlightMode] = useState(false);
   const [surpriseBuilding, setSurpriseBuilding] = useState(false);
   const [editingTastes, setEditingTastes] = useState(false);
+  const [editingArtTastes, setEditingArtTastes] = useState(false);
   const [savingTastes, setSavingTastes] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null);
@@ -160,6 +165,32 @@ function AlexandriaWorkspace({
     },
     [clearChoreographyTimers]
   );
+
+  const handleChangeWing = useCallback(
+    (nextWing: ActiveWing) => {
+      if (nextWing === activeWing) return;
+      clearChoreographyTimers();
+      audioEngine.playWhoosh();
+      setVistaMode(false);
+      setSpotlightMode(false);
+      setSurpriseBuilding(false);
+      setLitResultCount(null);
+      setSelectedBook(null);
+      setActiveWing(nextWing);
+    },
+    [activeWing, clearChoreographyTimers]
+  );
+
+  const handleSaveArtTastes = async (artTastes: ArtTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ artTastes });
+      setEditingArtTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
 
   const handleChangeFloor = useCallback(
     (nextFloor: ReadingRoomFloor) => {
@@ -264,6 +295,7 @@ function AlexandriaWorkspace({
   );
 
   const showTastePicker =
+    activeWing === "literature" &&
     isAuthenticated &&
     isAllowed &&
     !hasRefreshError &&
@@ -271,16 +303,33 @@ function AlexandriaWorkspace({
     state !== null &&
     (!hasSavedTastes || editingTastes);
 
+  const hasSavedArtTastes = Boolean(state?.artTastes?.completed);
+  const showArtTastePicker =
+    activeWing === "art" &&
+    isAuthenticated &&
+    isAllowed &&
+    !hasRefreshError &&
+    stateStatus === "ready" &&
+    state !== null &&
+    (!hasSavedArtTastes || editingArtTastes);
+
   return (
     <div className="relative min-h-screen">
-      {/* Ambient 3-Story Living Reading Room (z-index: 1) */}
-      <LivingBookcase
-        floor={floor}
-        vistaMode={vistaMode}
-        zoomTrigger={zoomTrigger}
-        resultCount={litResultCount}
-        spotlightMode={spotlightMode}
-      />
+      {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wing for mobile GPU) */}
+      {activeWing === "art" ? (
+        <LivingGallery
+          zoomTrigger={zoomTrigger}
+          resultCount={litResultCount}
+        />
+      ) : (
+        <LivingBookcase
+          floor={floor}
+          vistaMode={vistaMode}
+          zoomTrigger={zoomTrigger}
+          resultCount={litResultCount}
+          spotlightMode={spotlightMode}
+        />
+      )}
 
       {/* Vista Mode Exit Pill */}
       {vistaMode && (
@@ -305,6 +354,8 @@ function AlexandriaWorkspace({
         }`}
       >
         <TopHud
+          activeWing={activeWing}
+          onChangeWing={handleChangeWing}
           isAuthenticated={isAuthenticated}
           isAllowed={isAllowed && !hasRefreshError}
           userEmail={userEmail}
@@ -396,6 +447,28 @@ function AlexandriaWorkspace({
               editingTastes ? () => setEditingTastes(false) : undefined
             }
           />
+        ) : showArtTastePicker ? (
+          <ArtTastePicker
+            initialTastes={state.artTastes}
+            saving={savingTastes}
+            onSave={handleSaveArtTastes}
+            onSkip={
+              editingArtTastes ? () => setEditingArtTastes(false) : undefined
+            }
+          />
+        ) : activeWing === "art" ? (
+          <div className="w-full self-start">
+            <GalleryConsole
+              state={state}
+              onPatchState={patchState}
+              onStartSearchSequence={handleStartSearchSequence}
+              onResetGallery={handleResetBookcase}
+              onEditArtTastes={() => {
+                audioEngine.playClick();
+                setEditingArtTastes(true);
+              }}
+            />
+          </div>
         ) : (
           <div
             className={`w-full self-start transition-opacity duration-300 ${

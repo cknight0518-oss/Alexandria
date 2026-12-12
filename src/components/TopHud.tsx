@@ -2,7 +2,11 @@
 
 import { signOut } from "next-auth/react";
 
+export type ActiveWing = "literature" | "art";
+
 interface TopHudProps {
+  activeWing: ActiveWing;
+  onChangeWing: (wing: ActiveWing) => void;
   isAuthenticated: boolean;
   isAllowed: boolean;
   userEmail?: string | null;
@@ -16,6 +20,8 @@ interface TopHudProps {
 }
 
 export function TopHud({
+  activeWing,
+  onChangeWing,
   isAuthenticated,
   isAllowed,
   userEmail,
@@ -43,6 +49,36 @@ export function TopHud({
             ALEXANDRIA
           </span>
         </button>
+
+        {isAuthenticated && isAllowed && (
+          <nav
+            aria-label="Library Wings"
+            className="flex items-center gap-1 border border-[#9C7828]/75 bg-[#120D0A] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeWing("literature")}
+              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
+                activeWing === "literature"
+                  ? "bg-[#9C7828] text-[#120D0A]"
+                  : "text-[#B8A88A] hover:text-[#F4C44E]"
+              }`}
+            >
+              📖 READING
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeWing("art")}
+              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
+                activeWing === "art"
+                  ? "bg-[#9C7828] text-[#120D0A]"
+                  : "text-[#B8A88A] hover:text-[#F4C44E]"
+              }`}
+            >
+              🖼️ GALLERY
+            </button>
+          </nav>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {isAuthenticated && isAllowed && (

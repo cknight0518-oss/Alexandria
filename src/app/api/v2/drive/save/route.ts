@@ -1,0 +1,222 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { apiError, zodErrorToDetails } from "@/lib/api-error";
+import { requireAuthorizedUser } from "@/lib/auth-guard";
+import {
+  DriveApiError,
+  mutateLibraryState,
+  readLibraryState,
+  resolveWingDriveFolder,
+} from "@/lib/drive-state";
+import { uploadFileToDrive } from "@/lib/drive-upload";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const ALLOWED_MEDIA_HOSTS = [
+  "openaccess-cdn.clevelandart.org",
+  "www.artic.edu",
+  "images.metmuseum.org",
+  "www.mutopiaproject.org",
+  "mutopiaproject.org",
+  "archive.org",
+];
+
+function isAllowedMediaUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return (
+      ALLOWED_MEDIA_HOSTS.includes(host) || host.endsWith(".archive.org")
+    );
+  } catch {
+    return false;
+  }
+}
+
+const SaveToDriveSchema = z.object({
+  url: z
+    .string()
+    .url()
+    .refine(isAllowedMediaUrl, {
+      message: "Media URL must point to an allowlisted public-domain host.",
+    }),
+  filename: z.string().trim().min(1).max(200),
+  wing: z.enum(["books", "audio", "sheetMusic", "art"]),
+  mimeType: z.string().trim().min(3).max(100).optional(),
+});
+
+function sanitizeFilename(name: string): string {
+  return (
+    name
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 180) || "Alexandria-File"
+  );
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await requireAuthorizedUser(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(400, "VALIDATION_ERROR", "Request body must be valid JSON.");
+  }
+
+  const parsed = SaveToDriveSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiError(
+      400,
+      "VALIDATION_ERROR",
+      "Invalid Drive save payload.",
+      zodErrorToDetails(parsed.error)
+    );
+  }
+
+  const { url, filename, wing, mimeType: requestedMime } = parsed.data;
+  const { accessToken } = auth.user;
+
+  // 1. Fetch remote public-domain media
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  let buffer: Buffer;
+  let contentType: string;
+
+  try {
+    const upstream = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "AlexandriaLibrary/2.0 (personal public-domain archive)",
+      },
+      redirect: "follow",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!upstream.ok) {
+      return apiError(
+        422,
+        "EPUB_FETCH_FAILED",
+        `Upstream host returned HTTP ${upstream.status}. You can download this file directly in your browser instead.`
+      );
+    }
+
+    contentType =
+      requestedMime ||
+      upstream.headers.get("content-type")?.split(";")[0]?.trim() ||
+      "application/octet-stream";
+
+    if (contentType.toLowerCase().includes("text/html")) {
+      return apiError(
+        422,
+        "EPUB_FETCH_FAILED",
+        "The museum host blocked automated server download. Use Direct Download to save it straight to your device."
+      );
+    }
+
+    buffer = Buffer.from(await upstream.arrayBuffer());
+    if (buffer.length < 256) {
+      return apiError(
+        422,
+        "EPUB_FETCH_FAILED",
+        "Downloaded file was unexpectedly empty."
+      );
+    }
+  } catch {
+    return apiError(
+      502,
+      "EPUB_FETCH_FAILED",
+      "Could not fetch file from upstream archive. Try Direct Download instead."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  // 2. Resolve target wing folder in Google Drive
+  let targetFolderId: string;
+  let targetFolderName: string;
+  let shouldCacheFolder = false;
+
+  try {
+    const handle = await readLibraryState(accessToken);
+    const resolved = await resolveWingDriveFolder({
+      accessToken,
+      state: handle.state,
+      rootFolderId: handle.folderId,
+      wing,
+    });
+    targetFolderId = resolved.folderId;
+    targetFolderName = resolved.folderName;
+    shouldCacheFolder = resolved.shouldCache;
+  } catch (err) {
+    if (err instanceof DriveApiError && err.status === 401) {
+      return apiError(
+        401,
+        "UNAUTHORIZED",
+        "Your Google Drive authorization expired. Please sign in again."
+      );
+    }
+    return apiError(
+      502,
+      "DRIVE_SYNC_FAILED",
+      "Failed to resolve your Google Drive folder."
+    );
+  }
+
+  // 3. Upload using resumable upload (no 5 MB multipart cap!)
+  try {
+    const safeName = sanitizeFilename(filename);
+    const uploaded = await uploadFileToDrive({
+      accessToken,
+      folderId: targetFolderId,
+      filename: safeName,
+      mimeType: contentType,
+      buffer,
+    });
+
+    if (shouldCacheFolder) {
+      await mutateLibraryState(accessToken, (current) => {
+        const next = structuredClone(current);
+        next.wingFolders = {
+          ...(next.wingFolders ?? {}),
+          [wing]: {
+            id: targetFolderId,
+            name: targetFolderName,
+            isCustom: false,
+          },
+        };
+        return next;
+      }).catch(() => {});
+    }
+
+    return NextResponse.json(
+      {
+        fileId: uploaded.fileId,
+        alreadyExisted: uploaded.alreadyExisted,
+        folderName: targetFolderName,
+        sizeBytes: buffer.length,
+      },
+      { status: 200 }
+    );
+  } catch (err) {
+    if (err instanceof DriveApiError && err.status === 401) {
+      return apiError(
+        401,
+        "UNAUTHORIZED",
+        "Your Google Drive authorization expired while uploading."
+      );
+    }
+    return apiError(
+      502,
+      "DRIVE_SYNC_FAILED",
+      "Failed to upload file to Google Drive."
+    );
+  }
+}
