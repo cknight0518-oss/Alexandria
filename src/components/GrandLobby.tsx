@@ -5,8 +5,13 @@ import { audioEngine } from "@/lib/audio-engine";
 
 export type LobbyDestinationWing = "literature" | "art" | "music";
 
+export type LobbyTransitionPhase = {
+  mode: "pull_out" | "dive_in";
+  wing: LobbyDestinationWing;
+};
+
 interface GrandLobbyBackdropProps {
-  divingWing: LobbyDestinationWing | null;
+  transitionPhase?: LobbyTransitionPhase | null;
 }
 
 const LOBBY_DUST = [
@@ -23,13 +28,18 @@ const LOBBY_DUST = [
  * Vaulted stone & marble hall, flickering braziers, and three illuminated archways.
  * When `divingWing` is set, zooms the camera cleanly toward that archway!
  */
-export function GrandLobbyBackdrop({ divingWing }: GrandLobbyBackdropProps) {
+export function GrandLobbyBackdrop({
+  transitionPhase = null,
+}: GrandLobbyBackdropProps) {
+  const wing = transitionPhase?.wing;
   const originX =
-    divingWing === "literature"
-      ? "18%"
-      : divingWing === "music"
-        ? "82%"
-        : "50%";
+    wing === "literature" ? "18%" : wing === "music" ? "82%" : "50%";
+  const animClass =
+    transitionPhase?.mode === "dive_in"
+      ? "animate-arch-dive"
+      : transitionPhase?.mode === "pull_out"
+        ? "animate-arch-pullout"
+        : "";
 
   return (
     <div
@@ -37,9 +47,8 @@ export function GrandLobbyBackdrop({ divingWing }: GrandLobbyBackdropProps) {
       className="pointer-events-none fixed inset-0 z-[1] overflow-hidden bg-[#0E0A0C]"
     >
       <div
-        className={`relative h-full w-full will-change-transform ${
-          divingWing ? "animate-arch-dive" : ""
-        }`}
+        key={transitionPhase ? `${transitionPhase.mode}-${transitionPhase.wing}` : "idle"}
+        className={`relative h-full w-full will-change-transform ${animClass}`}
         style={{
           transformOrigin: `${originX} 54%`,
         }}

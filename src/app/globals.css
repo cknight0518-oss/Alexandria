@@ -330,13 +330,28 @@
     transform: scale(1);
   }
   100% {
-    opacity: 0;
-    transform: scale(2.4);
+    opacity: 0.15;
+    transform: scale(2.45);
   }
 }
 
 .animate-arch-dive {
-  animation: lobbyArchDive 640ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  animation: lobbyArchDive 540ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+@keyframes lobbyArchPullOut {
+  0% {
+    opacity: 0.15;
+    transform: scale(2.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-arch-pullout {
+  animation: lobbyArchPullOut 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes curtainPartLeft {

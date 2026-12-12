@@ -13,6 +13,7 @@ import {
   GrandLobbyBackdrop,
   GrandLobbyConsole,
   type LobbyDestinationWing,
+  type LobbyTransitionPhase,
 } from "@/components/GrandLobby";
 import { GrandSearchConsole } from "@/components/GrandSearchConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
@@ -108,7 +109,8 @@ function AlexandriaWorkspace({
 
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [activeWing, setActiveWing] = useState<ActiveWing>("lobby");
-  const [divingWing, setDivingWing] = useState<LobbyDestinationWing | null>(null);
+  const [lobbyTransition, setLobbyTransition] =
+    useState<LobbyTransitionPhase | null>(null);
   const [wingTransitionKey, setWingTransitionKey] = useState(0);
   const [grandSearchQuery, setGrandSearchQuery] = useState("");
   const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
@@ -179,9 +181,12 @@ function AlexandriaWorkspace({
     [clearChoreographyTimers]
   );
 
+  const isRoomWing = (w: ActiveWing): w is LobbyDestinationWing =>
+    w === "literature" || w === "art" || w === "music";
+
   const handleChangeWing = useCallback(
     (nextWing: ActiveWing) => {
-      if (nextWing === activeWing) return;
+      if (nextWing === activeWing && !lobbyTransition) return;
       clearChoreographyTimers();
       audioEngine.playWhoosh();
       setVistaMode(false);
@@ -190,31 +195,68 @@ function AlexandriaWorkspace({
       setLitResultCount(null);
       setSelectedBook(null);
 
-      // If leaving the Grand Lobby into one of the 3 wings, play the forward archway camera dive!
-      if (
-        activeWing === "lobby" &&
-        (nextWing === "literature" || nextWing === "art" || nextWing === "music")
-      ) {
-        const prefersReduced =
-          typeof window !== "undefined" &&
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!prefersReduced) {
-          setDivingWing(nextWing);
-          const t = setTimeout(() => {
-            setDivingWing(null);
-            setActiveWing(nextWing);
-            setWingTransitionKey((k) => k + 1);
-          }, 560);
-          timersRef.current.push(t);
-          return;
-        }
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReduced) {
+        setLobbyTransition(null);
+        setActiveWing(nextWing);
+        setWingTransitionKey((k) => k + 1);
+        return;
       }
 
-      setDivingWing(null);
+      // Case 1: Wing A -> Wing B:
+      // Hide UI -> pull camera back out of Wing A into Grand Lobby -> immediately dive into Wing B!
+      if (isRoomWing(activeWing) && isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "pull_out", wing: activeWing });
+
+        const tDive = setTimeout(() => {
+          audioEngine.playWhoosh();
+          setLobbyTransition({ mode: "dive_in", wing: nextWing });
+        }, 520);
+
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 1040);
+
+        timersRef.current.push(tDive, tLand);
+        return;
+      }
+
+      // Case 2: Wing A -> Lobby (or Grand Search):
+      // Hide UI -> pull camera back out of Wing A into Grand Lobby!
+      if (isRoomWing(activeWing) && !isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "pull_out", wing: activeWing });
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 520);
+        timersRef.current.push(tLand);
+        return;
+      }
+
+      // Case 3: Lobby (or Grand Search) -> Wing B:
+      // Hide UI -> dive forward through Wing B's archway!
+      if (!isRoomWing(activeWing) && isRoomWing(nextWing)) {
+        setLobbyTransition({ mode: "dive_in", wing: nextWing });
+        const tLand = setTimeout(() => {
+          setLobbyTransition(null);
+          setActiveWing(nextWing);
+          setWingTransitionKey((k) => k + 1);
+        }, 520);
+        timersRef.current.push(tLand);
+        return;
+      }
+
+      setLobbyTransition(null);
       setActiveWing(nextWing);
       setWingTransitionKey((k) => k + 1);
     },
-    [activeWing, clearChoreographyTimers]
+    [activeWing, lobbyTransition, clearChoreographyTimers]
   );
 
   const handleGrandSearchFromLobby = useCallback(
@@ -381,34 +423,40 @@ function AlexandriaWorkspace({
   return (
     <div className="relative min-h-screen">
       {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wings for mobile GPU) */}
-      <div
-        key={`${activeWing}-${wingTransitionKey}`}
-        className="animate-wing-enter pointer-events-none fixed inset-0 z-[1] overflow-hidden"
-      >
-        {activeWing === "lobby" || activeWing === "search" ? (
-          <GrandLobbyBackdrop divingWing={divingWing} />
-        ) : activeWing === "art" ? (
-          <LivingGallery
-            zoomTrigger={zoomTrigger}
-            resultCount={litResultCount}
-            spotlightMode={spotlightMode}
-          />
-        ) : activeWing === "music" ? (
-          <LivingConservatory
-            zoomTrigger={zoomTrigger}
-            resultCount={litResultCount}
-            spotlightMode={spotlightMode}
-          />
-        ) : (
-          <LivingBookcase
-            floor={floor}
-            vistaMode={vistaMode}
-            zoomTrigger={zoomTrigger}
-            resultCount={litResultCount}
-            spotlightMode={spotlightMode}
-          />
-        )}
-      </div>
+      {lobbyTransition ? (
+        <div className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+          <GrandLobbyBackdrop transitionPhase={lobbyTransition} />
+        </div>
+      ) : (
+        <div
+          key={`${activeWing}-${wingTransitionKey}`}
+          className="animate-wing-enter pointer-events-none fixed inset-0 z-[1] overflow-hidden"
+        >
+          {activeWing === "lobby" || activeWing === "search" ? (
+            <GrandLobbyBackdrop transitionPhase={null} />
+          ) : activeWing === "art" ? (
+            <LivingGallery
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          ) : activeWing === "music" ? (
+            <LivingConservatory
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          ) : (
+            <LivingBookcase
+              floor={floor}
+              vistaMode={vistaMode}
+              zoomTrigger={zoomTrigger}
+              resultCount={litResultCount}
+              spotlightMode={spotlightMode}
+            />
+          )}
+        </div>
+      )}
 
       {/* Vista Mode Exit Pill */}
       {vistaMode && (
@@ -460,8 +508,8 @@ function AlexandriaWorkspace({
 
       {/* Foreground Interactive Layer */}
       <main
-        className={`relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8 transition-opacity duration-500 ${
-          vistaMode || divingWing !== null
+        className={`relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8 transition-opacity duration-300 ${
+          vistaMode || lobbyTransition !== null
             ? "pointer-events-none opacity-0"
             : "opacity-100"
         }`}
