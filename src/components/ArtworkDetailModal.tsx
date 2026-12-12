@@ -145,6 +145,7 @@ export function ArtworkDetailModal({
           url: artwork.downloadUrl,
           filename,
           wing: "art",
+          subPath: artwork.mediumCategory,
           mimeType: "image/jpeg",
         }),
       });

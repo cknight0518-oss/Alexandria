@@ -105,7 +105,9 @@ export function BookDetailModal({
     }
   };
 
-  const folderLabel = driveFolderName ? `/${driveFolderName}` : "/Standard Ebooks";
+  const folderLabel = driveFolderName
+    ? `/${driveFolderName}`
+    : "/Alexandria/Books/Ebooks";
 
   const handleDeliver = async (mode: "kindle" | "drive" | "both") => {
     setStatusMessage(null);

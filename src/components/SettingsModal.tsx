@@ -2,7 +2,26 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { audioEngine } from "@/lib/audio-engine";
-import type { LibraryState, PatchStateInput } from "@/types/state";
+import type {
+  LibraryState,
+  PatchStateInput,
+  WingFolderKey,
+} from "@/types/state";
+
+type FolderTarget = "root" | WingFolderKey;
+
+const FOLDER_TARGET_META: Array<{
+  key: FolderTarget;
+  label: string;
+  defaultPath: string;
+}> = [
+  { key: "root", label: "Root Library", defaultPath: "/Alexandria" },
+  { key: "books", label: "Books · Ebooks", defaultPath: "/Alexandria/Books/Ebooks" },
+  { key: "audiobooks", label: "Books · Audiobooks", defaultPath: "/Alexandria/Books/Audiobooks" },
+  { key: "audio", label: "Music · MP3s", defaultPath: "/Alexandria/Music/MP3s" },
+  { key: "sheetMusic", label: "Music · Sheet Music", defaultPath: "/Alexandria/Music/Sheet Music" },
+  { key: "art", label: "Art (by Medium)", defaultPath: "/Alexandria/Art/<Medium>" },
+];
 
 interface DriveFolderItem {
   id: string;
@@ -37,9 +56,11 @@ export function SettingsModal({
   const [driveFolderName, setDriveFolderName] = useState(
     state.driveFolderName ?? ""
   );
+  const [activeTarget, setActiveTarget] = useState<FolderTarget | null>(null);
+  const [savingWingFolder, setSavingWingFolder] = useState(false);
 
   // Inline Drive folder browser state
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerOpen = activeTarget !== null;
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbEntry[]>([
     { id: "root", name: "My Drive" },
   ]);
@@ -141,12 +162,11 @@ export function SettingsModal({
       audioEngine.playSuccess();
       setNewFolderName("");
       const created = body.folder;
-      setDriveFolderId(created.id);
-      setDriveFolderName(
+      const fullPath =
         currentParent.id === "root"
           ? created.name
-          : `${breadcrumbs.slice(1).map((b) => b.name).join("/")}/${created.name}`
-      );
+          : `${breadcrumbs.slice(1).map((b) => b.name).join("/")}/${created.name}`;
+      await applySelectedFolder(created.id, fullPath);
       await loadFolders(currentParent.id);
     } catch {
       setFolderError("Network error while creating folder.");
@@ -155,34 +175,73 @@ export function SettingsModal({
     }
   };
 
+  const applySelectedFolder = async (folderId: string, fullPath: string) => {
+    if (!activeTarget || activeTarget === "root") {
+      setDriveFolderId(folderId);
+      setDriveFolderName(fullPath);
+      setActiveTarget(null);
+      return;
+    }
+
+    setSavingWingFolder(true);
+    try {
+      await onSave({
+        wingFolderAction: {
+          wing: activeTarget,
+          folderId,
+          folderName: fullPath,
+        },
+      });
+      audioEngine.playSuccess();
+      setActiveTarget(null);
+    } catch (err) {
+      setFolderError(
+        err instanceof Error ? err.message : "Failed to save folder override."
+      );
+    } finally {
+      setSavingWingFolder(false);
+    }
+  };
+
   const handleSelectFolder = (folder: DriveFolderItem) => {
     audioEngine.playClick();
-    setDriveFolderId(folder.id);
     const pathPrefix = breadcrumbs
       .slice(1)
       .map((b) => b.name)
       .join("/");
-    setDriveFolderName(pathPrefix ? `${pathPrefix}/${folder.name}` : folder.name);
-    setPickerOpen(false);
+    const fullPath = pathPrefix ? `${pathPrefix}/${folder.name}` : folder.name;
+    void applySelectedFolder(folder.id, fullPath);
   };
 
   const handleSelectCurrentParent = () => {
     if (currentParent.id === "root") return;
     audioEngine.playClick();
-    setDriveFolderId(currentParent.id);
-    setDriveFolderName(
-      breadcrumbs
-        .slice(1)
-        .map((b) => b.name)
-        .join("/")
-    );
-    setPickerOpen(false);
+    const fullPath = breadcrumbs
+      .slice(1)
+      .map((b) => b.name)
+      .join("/");
+    void applySelectedFolder(currentParent.id, fullPath);
   };
 
-  const handleResetFolder = () => {
+  const handleResetTarget = async (target: FolderTarget) => {
     audioEngine.playClick();
-    setDriveFolderId("");
-    setDriveFolderName("");
+    if (target === "root") {
+      setDriveFolderId("");
+      setDriveFolderName("");
+      return;
+    }
+    setSavingWingFolder(true);
+    try {
+      await onSave({
+        wingFolderAction: {
+          wing: target,
+          folderId: "",
+          folderName: "",
+        },
+      });
+    } finally {
+      setSavingWingFolder(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -215,9 +274,23 @@ export function SettingsModal({
     }
   };
 
-  const activeFolderDisplay = driveFolderName
-    ? `/${driveFolderName}`
-    : "/Standard Ebooks (default)";
+  const rootPrefix = driveFolderName ? `/${driveFolderName}` : "/Alexandria";
+
+  const getTargetDisplay = (target: FolderTarget, defaultPath: string) => {
+    if (target === "root") {
+      return driveFolderName ? `/${driveFolderName}` : "/Alexandria (auto)";
+    }
+    const ref = state.wingFolders?.[target];
+    if (ref?.isCustom && ref.name) {
+      return `/${ref.name} (custom)`;
+    }
+    return defaultPath.replace(/^\/Alexandria/, rootPrefix);
+  };
+
+  const hasCustomOverride = (target: FolderTarget) => {
+    if (target === "root") return Boolean(driveFolderId);
+    return Boolean(state.wingFolders?.[target]?.isCustom);
+  };
 
   return (
     <div
@@ -246,45 +319,68 @@ export function SettingsModal({
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
-          {/* Google Drive Save Folder */}
+          {/* Google Drive Save Folders */}
           <div className="border-2 border-[#2D6A4F] bg-[#12261D]/75 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-pixel text-[9px] text-[#74C69D]">
-                GOOGLE DRIVE SAVE FOLDER
-              </p>
-              {driveFolderId && (
-                <button
-                  type="button"
-                  onClick={handleResetFolder}
-                  className="text-[11px] text-[#B8A88A] underline underline-offset-2 hover:text-[#F5EBD6]"
-                >
-                  Reset to default
-                </button>
-              )}
-            </div>
-
+            <p className="font-pixel text-[9px] text-[#74C69D]">
+              GOOGLE DRIVE SAVE FOLDERS
+            </p>
             <p className="mt-1.5 text-xs text-[#B8A88A]">
-              Books saved to Google Drive will be uploaded to:
+              Auto-organized under <code className="text-[#B7E4C7]">{rootPrefix}</code> — customize any section below:
             </p>
 
-            <div className="mt-2.5 flex items-center gap-2">
-              <code className="flex-1 truncate border border-[#2D6A4F]/80 bg-[#0D1A14] px-2.5 py-2 text-xs text-[#B7E4C7]">
-                {activeFolderDisplay}
-              </code>
-              <button
-                type="button"
-                onClick={() => {
-                  audioEngine.playClick();
-                  setPickerOpen((prev) => !prev);
-                }}
-                className="pixel-btn shrink-0 bg-[#2D6A4F] px-3 py-2 font-pixel text-[9px] text-[#F5EBD6]"
-              >
-                {pickerOpen ? "HIDE" : "CHOOSE"}
-              </button>
+            <div className="mt-3 space-y-2">
+              {FOLDER_TARGET_META.map((item) => {
+                const isPickingThis = activeTarget === item.key;
+                const isCustom = hasCustomOverride(item.key);
+                return (
+                  <div
+                    key={item.key}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-[#2D6A4F]/60 bg-[#0D1A14]/90 px-2.5 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-pixel text-[7px] text-[#74C69D]">
+                        {item.label.toUpperCase()}
+                      </p>
+                      <code className="block truncate text-[11px] text-[#B7E4C7]">
+                        {getTargetDisplay(item.key, item.defaultPath)}
+                      </code>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {isCustom && (
+                        <button
+                          type="button"
+                          disabled={savingWingFolder}
+                          onClick={() => void handleResetTarget(item.key)}
+                          className="text-[10px] text-[#B8A88A] underline underline-offset-2 hover:text-[#F5EBD6]"
+                        >
+                          Auto
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={savingWingFolder}
+                        onClick={() => {
+                          audioEngine.playClick();
+                          setActiveTarget((prev) =>
+                            prev === item.key ? null : item.key
+                          );
+                        }}
+                        className="pixel-btn bg-[#2D6A4F] px-2.5 py-1 font-pixel text-[8px] text-[#F5EBD6]"
+                      >
+                        {isPickingThis ? "HIDE" : "CHOOSE"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {pickerOpen && (
               <div className="mt-3 border border-[#472E1E] bg-[#120D0A] p-3">
+                <p className="mb-2 font-pixel text-[8px] text-[#F4C44E]">
+                  SELECTING FOLDER FOR:{" "}
+                  {FOLDER_TARGET_META.find((m) => m.key === activeTarget)?.label.toUpperCase()}
+                </p>
                 {/* Breadcrumbs */}
                 <div className="flex flex-wrap items-center gap-1 text-[11px] text-[#B8A88A]">
                   {breadcrumbs.map((crumb, idx) => (

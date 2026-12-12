@@ -1,6 +1,6 @@
 import {
   DEFAULT_LIBRARY_STATE,
-  WING_SUBFOLDER_NAMES,
+  WING_DEFAULT_PATHS,
   normalizeLibraryState,
   type LibraryState,
   type WingFolderKey,
@@ -10,6 +10,7 @@ const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
 
 export const LIBRARY_FOLDER_NAME = "Standard Ebooks";
+export const ALEXANDRIA_ROOT_FOLDER_NAME = "Alexandria";
 export const STATE_FILE_NAME = "library-state.json";
 const FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 
@@ -178,43 +179,124 @@ export async function findOrCreateSubfolder(
 }
 
 /**
- * Resolves the target Google Drive folder for a given wing:
- * - Books: custom wingFolders.books -> v1 driveFolderId -> auto `/Books` subfolder
- * - Audio / Sheet Music / Art: custom wingFolders[wing] -> cached auto subfolder -> auto-created subfolder under root
+ * Finds or creates the top-level `/Alexandria` media root folder in My Drive.
+ */
+export async function findOrCreateAlexandriaRoot(
+  accessToken: string
+): Promise<{ id: string; name: string }> {
+  const query = `name = '${ALEXANDRIA_ROOT_FOLDER_NAME}' and 'root' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
+  const params = new URLSearchParams({
+    q: query,
+    spaces: "drive",
+    orderBy: "createdTime asc",
+    pageSize: "1",
+    fields: "files(id,name,createdTime)",
+  });
+
+  const listResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?${params.toString()}`,
+    accessToken
+  );
+  const listData = (await listResponse.json()) as DriveFileListResponse;
+  const existing = listData.files?.[0];
+  if (existing?.id) {
+    return { id: existing.id, name: existing.name || ALEXANDRIA_ROOT_FOLDER_NAME };
+  }
+
+  const createResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?fields=id,name`,
+    accessToken,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({
+        name: ALEXANDRIA_ROOT_FOLDER_NAME,
+        parents: ["root"],
+        mimeType: FOLDER_MIME_TYPE,
+      }),
+    }
+  );
+  const created = (await createResponse.json()) as { id?: string; name?: string };
+  if (!created.id) {
+    throw new DriveApiError("Google Drive did not return an Alexandria root folder ID", 502);
+  }
+  return { id: created.id, name: created.name || ALEXANDRIA_ROOT_FOLDER_NAME };
+}
+
+/**
+ * Resolves the target Google Drive folder for a given wing & optional subPath
+ * (e.g. Art medium subfolders: Paintings, Drawings & Prints, Photography, Sculpture):
+ *
+ * Default auto-organized hierarchy:
+ * - /Alexandria/Books/Ebooks
+ * - /Alexandria/Books/Audiobooks
+ * - /Alexandria/Music/MP3s
+ * - /Alexandria/Music/Sheet Music
+ * - /Alexandria/Art/<Medium>
+ *
+ * Users can override the root folder (`driveFolderId`) or any individual wing (`wingFolders[wing]`).
  */
 export async function resolveWingDriveFolder(params: {
   accessToken: string;
   state: LibraryState;
-  rootFolderId: string;
+  rootFolderId?: string;
   wing: WingFolderKey;
+  subPath?: string;
 }): Promise<{ folderId: string; folderName: string; shouldCache: boolean }> {
-  const { accessToken, state, rootFolderId, wing } = params;
-  const existingRef = state.wingFolders?.[wing];
+  const { accessToken, state, wing, subPath } = params;
+  const customRef = state.wingFolders?.[wing];
 
-  if (existingRef?.id) {
+  let baseFolderId: string;
+  let baseFolderLabel: string;
+  let shouldCache = false;
+
+  if (customRef?.id && customRef.isCustom) {
+    baseFolderId = customRef.id;
+    baseFolderLabel = customRef.name;
+  } else {
+    // Root is either user-chosen root (`driveFolderId`) or auto-created `/Alexandria`
+    let currentId: string;
+    let currentPathParts: string[];
+
+    if (state.driveFolderId) {
+      currentId = state.driveFolderId;
+      currentPathParts = [state.driveFolderName || ALEXANDRIA_ROOT_FOLDER_NAME];
+    } else {
+      const root = await findOrCreateAlexandriaRoot(accessToken);
+      currentId = root.id;
+      currentPathParts = [root.name];
+    }
+
+    const segments = WING_DEFAULT_PATHS[wing];
+    for (const seg of segments) {
+      const next = await findOrCreateSubfolder(accessToken, currentId, seg);
+      currentId = next.id;
+      currentPathParts.push(next.name);
+    }
+
+    baseFolderId = currentId;
+    baseFolderLabel = currentPathParts.join("/");
+    shouldCache = !customRef?.id;
+  }
+
+  // Optional nested leaf folder (e.g. Art medium: Paintings / Photography / Sculpture)
+  if (subPath && subPath.trim()) {
+    const leaf = await findOrCreateSubfolder(
+      accessToken,
+      baseFolderId,
+      subPath.trim()
+    );
     return {
-      folderId: existingRef.id,
-      folderName: existingRef.name,
+      folderId: leaf.id,
+      folderName: `${baseFolderLabel}/${leaf.name}`,
       shouldCache: false,
     };
   }
-
-  if (wing === "books" && state.driveFolderId) {
-    return {
-      folderId: state.driveFolderId,
-      folderName: state.driveFolderName || LIBRARY_FOLDER_NAME,
-      shouldCache: false,
-    };
-  }
-
-  const parentId = state.driveFolderId || rootFolderId;
-  const subName = WING_SUBFOLDER_NAMES[wing];
-  const created = await findOrCreateSubfolder(accessToken, parentId, subName);
 
   return {
-    folderId: created.id,
-    folderName: created.name,
-    shouldCache: true,
+    folderId: baseFolderId,
+    folderName: baseFolderLabel,
+    shouldCache,
   };
 }
 

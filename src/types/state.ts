@@ -1,13 +1,19 @@
 import { z } from "zod";
 
 export type DeliveryDestination = "kindle" | "drive";
-export type WingFolderKey = "books" | "audio" | "sheetMusic" | "art";
+export type WingFolderKey =
+  | "books"
+  | "audiobooks"
+  | "audio"
+  | "sheetMusic"
+  | "art";
 
-export const WING_SUBFOLDER_NAMES: Record<WingFolderKey, string> = {
-  books: "Books",
-  audio: "Audio",
-  sheetMusic: "Sheet Music",
-  art: "Art",
+export const WING_DEFAULT_PATHS: Record<WingFolderKey, string[]> = {
+  books: ["Books", "Ebooks"],
+  audiobooks: ["Books", "Audiobooks"],
+  audio: ["Music", "MP3s"],
+  sheetMusic: ["Music", "Sheet Music"],
+  art: ["Art"],
 };
 
 export interface UserTastes {
@@ -170,7 +176,7 @@ export const PatchStateSchema = z.object({
     .optional(),
   wingFolderAction: z
     .object({
-      wing: z.enum(["books", "audio", "sheetMusic", "art"]),
+      wing: z.enum(["books", "audiobooks", "audio", "sheetMusic", "art"]),
       folderId: z.string().trim().max(200),
       folderName: z.string().trim().max(255),
     })
@@ -230,7 +236,13 @@ function normalizeSnapshots(raw: unknown): SavedMediaSnapshot[] {
 function normalizeWingFolders(raw: unknown): WingDriveFolders | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
-  const keys: WingFolderKey[] = ["books", "audio", "sheetMusic", "art"];
+  const keys: WingFolderKey[] = [
+    "books",
+    "audiobooks",
+    "audio",
+    "sheetMusic",
+    "art",
+  ];
   const result: WingDriveFolders = {};
   let hasAny = false;
 

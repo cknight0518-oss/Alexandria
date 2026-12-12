@@ -340,7 +340,9 @@ export function DeepStacksShelf({
   };
 
   const folderLabel =
-    state.wingFolders?.books?.name || state.driveFolderName || "Books";
+    state.wingFolders?.books?.isCustom && state.wingFolders.books.name
+      ? state.wingFolders.books.name
+      : `${state.driveFolderName || "Alexandria"}/Books/Ebooks`;
 
   // Expanded Deep Stacks Vault Search Console (mirrors Curated Collection)
   if (!activeLabel) {
