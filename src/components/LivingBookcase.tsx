@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export type ReadingRoomFloor = "audiobooks" | "curated" | "deep_stacks";
 
-const FLOOR_LEVEL: Record<ReadingRoomFloor, number> = {
-  audiobooks: 1, // Top Floor: Upper Listening Loft
-  curated: 0, // Main Floor: Standard Ebooks
-  deep_stacks: -1, // Subterranean Vaults: Project Gutenberg
+// Top-to-bottom slot index inside the 300vh vertical tower
+const FLOOR_SLOT_INDEX: Record<ReadingRoomFloor, number> = {
+  audiobooks: 0, // 0vh   — Top Floor: Upper Listening Loft
+  curated: 1, // 100vh — Middle Floor: Main Floor Bookcase
+  deep_stacks: 2, // 200vh — Bottom Floor: Subterranean Deep Vaults
 };
 
 interface SpineSpec {
@@ -136,7 +137,7 @@ function UpperListeningLoft({
   isLit: boolean;
 }) {
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#160D14]">
+    <div className="relative h-full w-full overflow-hidden bg-[#160D14]">
       {/* Cozy mahogany loft wood paneling */}
       <div
         className="absolute inset-0"
@@ -150,8 +151,7 @@ function UpperListeningLoft({
       <div
         className="absolute inset-x-0 top-0 h-20 border-b-4 border-[#3E242E]"
         style={{
-          background:
-            "linear-gradient(180deg, #11080E 0%, #26141F 100%)",
+          background: "linear-gradient(180deg, #11080E 0%, #26141F 100%)",
         }}
       />
 
@@ -162,7 +162,6 @@ function UpperListeningLoft({
         }`}
       >
         <div className="relative h-full max-h-[580px] w-full max-w-4xl overflow-hidden rounded-t-[160px] border-[10px] border-[#3C222B] bg-[#0B1026] shadow-[inset_0_0_50px_rgba(0,0,0,0.7),0_0_40px_rgba(244,196,78,0.12)] ring-2 ring-[#9C7828]/60">
-          {/* 8-bit Twilight Vista SVG */}
           <svg
             viewBox="0 0 320 200"
             preserveAspectRatio="xMidYMid slice"
@@ -182,10 +181,8 @@ function UpperListeningLoft({
               </linearGradient>
             </defs>
 
-            {/* Twilight Sky */}
             <rect x="0" y="0" width="320" height="146" fill="url(#loft-sky)" />
 
-            {/* Twinkling Pixel Stars */}
             {VISTA_STARS.map((star) => (
               <rect
                 key={star.id}
@@ -204,7 +201,7 @@ function UpperListeningLoft({
               />
             ))}
 
-            {/* Glowing Crescent Moon */}
+            {/* Crescent Moon */}
             <g>
               <circle cx="246" cy="40" r="18" fill="#F4C44E" opacity="0.12" />
               <rect x="240" y="30" width="12" height="20" fill="#FFF3B0" />
@@ -213,7 +210,7 @@ function UpperListeningLoft({
               <rect x="246" y="33" width="10" height="12" fill="#111838" />
             </g>
 
-            {/* Drifting 8-bit Twilight Clouds */}
+            {/* Drifting Twilight Clouds */}
             <g className="animate-cloud" opacity="0.45">
               <rect x="44" y="54" width="36" height="4" fill="#6F547B" />
               <rect x="52" y="50" width="22" height="4" fill="#8C688A" />
@@ -233,17 +230,14 @@ function UpperListeningLoft({
 
             {/* Distant Spires & Lighthouse of Alexandria */}
             <g fill="#120F24">
-              {/* Lighthouse */}
               <rect x="252" y="102" width="10" height="42" />
               <rect x="254" y="92" width="6" height="10" />
               <rect x="255" y="88" width="4" height="4" fill="#F4C44E" />
-              {/* Lighthouse beacon */}
               <polygon
                 points="257,90 198,74 198,86"
                 fill="#F4C44E"
                 opacity="0.16"
               />
-              {/* Library Domes */}
               <rect x="86" y="124" width="26" height="20" />
               <rect x="90" y="118" width="18" height="6" />
               <rect x="94" y="114" width="10" height="4" />
@@ -251,7 +245,7 @@ function UpperListeningLoft({
               <rect x="126" y="123" width="10" height="5" />
             </g>
 
-            {/* Warm Tiny Town Windows */}
+            {/* Tiny Warm Town Windows */}
             {[90, 96, 102, 106, 126, 132, 152, 158, 174, 214, 222].map((wx, i) => (
               <rect
                 key={wx}
@@ -266,7 +260,6 @@ function UpperListeningLoft({
 
             {/* Shimmering Harbor Sea */}
             <rect x="0" y="144" width="320" height="56" fill="url(#loft-sea)" />
-            {/* Moonlight ripples on water */}
             {[150, 158, 168, 178, 188].map((ry, i) => (
               <rect
                 key={ry}
@@ -285,14 +278,13 @@ function UpperListeningLoft({
             <polygon points="274,200 296,154 320,200" fill="#0B0914" />
           </svg>
 
-          {/* Arched Window Mullions (wooden panes) */}
+          {/* Arched Window Mullions */}
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute inset-y-0 left-1/3 w-2 bg-[#2C1820]/90" />
             <div className="absolute inset-y-0 right-1/3 w-2 bg-[#2C1820]/90" />
             <div className="absolute inset-x-0 top-1/2 h-2 bg-[#2C1820]/90" />
           </div>
 
-          {/* Warm brass glow pulse when search illuminates the loft */}
           {isLit && (
             <div
               className="pointer-events-none absolute inset-0 transition-opacity duration-500"
@@ -304,9 +296,8 @@ function UpperListeningLoft({
         </div>
       </div>
 
-      {/* Wooden Windowsill + 8-Bit Gramophone Silhouette */}
+      {/* Wooden Windowsill + 8-Bit Gramophone */}
       <div className="absolute inset-x-0 bottom-0 h-14 border-t-4 border-[#5C363B] bg-[#24121B]">
-        {/* Pixel Gramophone on the left sill */}
         <div className="absolute bottom-4 left-8 hidden sm:block">
           <svg
             width="58"
@@ -315,12 +306,10 @@ function UpperListeningLoft({
             shapeRendering="crispEdges"
             aria-hidden="true"
           >
-            {/* Brass Horn */}
             <rect x="8" y="1" width="5" height="2" fill="#F4C44E" />
             <rect x="9" y="3" width="5" height="3" fill="#D4A43A" />
             <rect x="7" y="4" width="3" height="3" fill="#B88C38" />
             <rect x="5" y="6" width="3" height="3" fill="#9C7828" />
-            {/* Turntable & Mahogany Box */}
             <rect x="2" y="9" width="10" height="1" fill="#F4C44E" />
             <rect x="2" y="10" width="10" height="4" fill="#4E2129" />
             <rect x="3" y="11" width="8" height="2" fill="#321319" />
@@ -329,17 +318,16 @@ function UpperListeningLoft({
         </div>
       </div>
 
-      {/* Soft vignette (lighter in Vista Mode so the 8-bit window shines!) */}
+      {/* Soft vignette */}
       <div
         className="absolute inset-0 transition-opacity duration-700"
         style={{
           background:
             "radial-gradient(circle at 50% 45%, rgba(16,10,18,0.08) 0%, rgba(16,10,18,0.52) 75%, rgba(10,6,12,0.82) 100%)",
-          opacity: vistaMode ? 0.35 : 0.85,
+          opacity: vistaMode ? 0.32 : 0.85,
         }}
       />
 
-      {/* Drifting golden fireflies / notes */}
       {DUST_MOTES.map((mote) => (
         <span
           key={mote.id}
@@ -356,6 +344,279 @@ function UpperListeningLoft({
           }
         />
       ))}
+    </div>
+  );
+}
+
+function BookcaseFloorScene({
+  isDeep,
+  offset,
+  litIds,
+  spotlightMode,
+}: {
+  isDeep: boolean;
+  offset: { x: number; y: number };
+  litIds: Set<number>;
+  spotlightMode: boolean;
+}) {
+  return (
+    <div
+      className={`relative h-full w-full overflow-hidden ${
+        isDeep ? "bg-[#070B12]" : "bg-[#120D0A]"
+      }`}
+    >
+      {/* Tiled bookcase texture */}
+      <div
+        className="absolute -inset-[260px] flex flex-col justify-between will-change-transform"
+        style={{
+          transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+          transition: "transform 620ms cubic-bezier(0.22, 1, 0.36, 1)",
+          backfaceVisibility: "hidden",
+          contain: "layout style paint",
+        }}
+      >
+        {STATIC_SHELVES.map((row, rowIdx) => (
+          <div
+            key={rowIdx}
+            className={`relative flex flex-1 flex-col justify-end border-b-[14px] ${
+              isDeep
+                ? "border-[#1C2A3A] bg-[#0B121B]"
+                : "border-[#472E1E] bg-[#1C120B]"
+            }`}
+          >
+            <div
+              className={`absolute inset-x-0 bottom-[-4px] h-[3px] ${
+                isDeep ? "bg-[#314A63]/65" : "bg-[#64422B]/70"
+              }`}
+            />
+            <div
+              className={`absolute inset-x-0 bottom-[-14px] h-[4px] ${
+                isDeep ? "bg-[#05080D]" : "bg-[#160D08]"
+              }`}
+            />
+
+            <div className="flex h-full items-end gap-[3px] px-4 pt-4">
+              {row.map((spine) => {
+                const isLit = litIds.has(spine.id);
+                const isSpotlight = isLit && spotlightMode && !isDeep;
+                const baseColor = isDeep ? spine.deepColor : spine.color;
+                const bandColor = isDeep ? spine.deepAccent : spine.accent;
+                const litBg = isDeep ? "#4596AD" : "#B98324";
+                const litGlow = isDeep
+                  ? "0 0 22px 6px rgba(103, 212, 232, 0.85)"
+                  : "0 0 22px 6px rgba(244, 196, 78, 0.9)";
+
+                return (
+                  <div
+                    key={spine.id}
+                    className="relative shrink-0 rounded-t-[2px]"
+                    style={{
+                      width: `${spine.width}px`,
+                      height: `${spine.heightPct}%`,
+                      backgroundColor: isSpotlight
+                        ? "#FFF0A8"
+                        : isLit
+                          ? litBg
+                          : baseColor,
+                      borderLeft: "2px solid rgba(255,255,255,0.10)",
+                      borderRight: "2px solid rgba(0,0,0,0.52)",
+                      borderTop: "2px solid rgba(255,255,255,0.14)",
+                      boxShadow: isSpotlight
+                        ? "0 0 42px 16px rgba(244, 196, 78, 1), 0 0 85px 28px rgba(255, 243, 176, 0.78)"
+                        : isLit
+                          ? litGlow
+                          : "none",
+                      transform: isSpotlight
+                        ? "translateY(-12px) scale(1.12)"
+                        : isLit
+                          ? "translateY(-5px)"
+                          : "translateY(0)",
+                      zIndex: isSpotlight ? 20 : isLit ? 5 : 1,
+                      transition: isSpotlight
+                        ? "background-color 1050ms ease-out, box-shadow 1050ms ease-out, transform 1050ms cubic-bezier(0.22, 1, 0.36, 1)"
+                        : "background-color 480ms ease-out, box-shadow 480ms ease-out, transform 480ms ease-out",
+                    }}
+                  >
+                    <div
+                      className="absolute inset-x-[2px] top-[14%] h-[3px]"
+                      style={{
+                        backgroundColor: isLit
+                          ? isDeep
+                            ? "#DCF8FF"
+                            : "#FFF8D6"
+                          : bandColor,
+                        opacity: isLit ? 1 : 0.72,
+                      }}
+                    />
+                    {spine.hasDoubleBand && (
+                      <div
+                        className="absolute inset-x-[2px] top-[24%] h-[2px]"
+                        style={{
+                          backgroundColor: isLit
+                            ? isDeep
+                              ? "#DCF8FF"
+                              : "#FFF8D6"
+                            : bandColor,
+                          opacity: isLit ? 0.95 : 0.55,
+                        }}
+                      />
+                    )}
+                    <div
+                      className="absolute inset-x-[2px] bottom-[14%] h-[3px]"
+                      style={{
+                        backgroundColor: isLit
+                          ? isDeep
+                            ? "#DCF8FF"
+                            : "#FFF8D6"
+                          : bandColor,
+                        opacity: isLit ? 0.95 : 0.6,
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Vignette */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: isDeep
+            ? "radial-gradient(circle at 50% 42%, rgba(8,14,24,0.28) 0%, rgba(6,11,20,0.78) 76%, rgba(3,6,12,0.94) 100%)"
+            : "radial-gradient(circle at 50% 42%, rgba(18,13,10,0.26) 0%, rgba(18,13,10,0.74) 78%, rgba(10,6,4,0.9) 100%)",
+        }}
+      />
+
+      {/* Left flickering sconce */}
+      <div className="absolute left-4 top-20 hidden sm:block">
+        <div className="animate-candle relative flex flex-col items-center">
+          <div
+            className="h-24 w-24 rounded-full"
+            style={{
+              background: isDeep
+                ? "radial-gradient(circle, rgba(103,212,232,0.26) 0%, rgba(69,150,173,0.08) 45%, transparent 72%)"
+                : "radial-gradient(circle, rgba(244,196,78,0.28) 0%, rgba(244,196,78,0.08) 45%, transparent 72%)",
+            }}
+          />
+          <div
+            className={`absolute top-5 h-3 w-2 ${
+              isDeep ? "bg-[#CCF7FF]" : "bg-[#FFF3B0]"
+            }`}
+          />
+          <div
+            className={`absolute top-7 h-2 w-3 ${
+              isDeep ? "bg-[#67D4E8]" : "bg-[#F4C44E]"
+            }`}
+          />
+          <div
+            className={`absolute top-9 h-7 w-3 border ${
+              isDeep
+                ? "border-[#4A758A] bg-[#1A2A38]"
+                : "border-[#9C7828] bg-[#F5EBD6]"
+            }`}
+          />
+          <div
+            className={`absolute top-16 h-2 w-7 ${
+              isDeep
+                ? "bg-[#162230] ring-1 ring-[#4A758A]"
+                : "bg-[#472E1E] ring-1 ring-[#9C7828]"
+            }`}
+          />
+        </div>
+      </div>
+
+      {/* Right flickering sconce */}
+      <div className="absolute right-4 top-20 hidden sm:block">
+        <div
+          className="animate-candle relative flex flex-col items-center"
+          style={{ animationDelay: "0.7s" }}
+        >
+          <div
+            className="h-24 w-24 rounded-full"
+            style={{
+              background: isDeep
+                ? "radial-gradient(circle, rgba(103,212,232,0.26) 0%, rgba(69,150,173,0.08) 45%, transparent 72%)"
+                : "radial-gradient(circle, rgba(244,196,78,0.28) 0%, rgba(244,196,78,0.08) 45%, transparent 72%)",
+            }}
+          />
+          <div
+            className={`absolute top-5 h-3 w-2 ${
+              isDeep ? "bg-[#CCF7FF]" : "bg-[#FFF3B0]"
+            }`}
+          />
+          <div
+            className={`absolute top-7 h-2 w-3 ${
+              isDeep ? "bg-[#67D4E8]" : "bg-[#F4C44E]"
+            }`}
+          />
+          <div
+            className={`absolute top-9 h-7 w-3 border ${
+              isDeep
+                ? "border-[#4A758A] bg-[#1A2A38]"
+                : "border-[#9C7828] bg-[#F5EBD6]"
+            }`}
+          />
+          <div
+            className={`absolute top-16 h-2 w-7 ${
+              isDeep
+                ? "bg-[#162230] ring-1 ring-[#4A758A]"
+                : "bg-[#472E1E] ring-1 ring-[#9C7828]"
+            }`}
+          />
+        </div>
+      </div>
+
+      {/* Drifting pixel dust motes */}
+      {DUST_MOTES.map((mote) => (
+        <span
+          key={mote.id}
+          className={`animate-dust absolute ${
+            isDeep ? "bg-[#7CE4F5]/45" : "bg-[#F4C44E]/55"
+          }`}
+          style={
+            {
+              left: mote.left,
+              top: mote.top,
+              width: `${mote.size}px`,
+              height: `${mote.size}px`,
+              "--dust-duration": mote.duration,
+              "--dust-delay": mote.delay,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+
+      {/* Idle blinking 8-bit pixel library cat (Main Floor only) */}
+      {!isDeep && (
+        <div className="absolute bottom-3 right-5 hidden opacity-90 sm:block">
+          <svg
+            width="52"
+            height="42"
+            viewBox="0 0 13 11"
+            shapeRendering="crispEdges"
+            aria-hidden="true"
+          >
+            <rect x="2" y="1" width="2" height="2" fill="#231915" />
+            <rect x="7" y="1" width="2" height="2" fill="#231915" />
+            <rect x="3" y="2" width="1" height="1" fill="#8C5A44" />
+            <rect x="7" y="2" width="1" height="1" fill="#8C5A44" />
+            <rect x="2" y="3" width="7" height="4" fill="#231915" />
+            <g className="animate-cat-blink">
+              <rect x="3" y="4" width="1" height="1" fill="#F4C44E" />
+              <rect x="7" y="4" width="1" height="1" fill="#F4C44E" />
+            </g>
+            <rect x="5" y="5" width="1" height="1" fill="#C98A6B" />
+            <rect x="3" y="7" width="7" height="3" fill="#231915" />
+            <rect x="10" y="8" width="2" height="2" fill="#231915" />
+            <rect x="11" y="6" width="1" height="2" fill="#231915" />
+            <rect x="3" y="10" width="2" height="1" fill="#3B2B24" />
+            <rect x="7" y="10" width="2" height="1" fill="#3B2B24" />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }
@@ -378,26 +639,29 @@ export function LivingBookcase({
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [streakAngle, setStreakAngle] = useState<number>(0);
   const [streakKey, setStreakKey] = useState<number>(0);
+  const [settledFloor, setSettledFloor] = useState<ReadingRoomFloor>(floor);
 
-  const prevFloorRef = useRef<ReadingRoomFloor>(floor);
-  const [floorAnim, setFloorAnim] = useState<{
-    dir: "up" | "down" | null;
-    key: number;
-  }>({ dir: null, key: 0 });
+  const travelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const traveling = settledFloor !== floor;
 
-  // Vertical camera dive / ascend whenever switching floors
+  // Physical vertical camera flight between floors:
+  // `traveling` is true synchronously on the very first frame `floor` changes,
+  // so both departure and destination floors stay mounted throughout the 900ms glide.
   useEffect(() => {
-    const prev = prevFloorRef.current;
-    if (prev === floor) return;
-    const prevLevel = FLOOR_LEVEL[prev];
-    const nextLevel = FLOOR_LEVEL[floor];
-    prevFloorRef.current = floor;
+    if (settledFloor === floor) return;
 
-    const dir = nextLevel < prevLevel ? "down" : "up";
-    setFloorAnim((curr) => ({ dir, key: curr.key + 1 }));
-    setStreakAngle(90); // Vertical speed streaks!
+    setStreakAngle(90);
     setStreakKey((k) => k + 1);
-  }, [floor]);
+
+    if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
+    travelTimerRef.current = setTimeout(() => {
+      setSettledFloor(floor);
+    }, 950);
+
+    return () => {
+      if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
+    };
+  }, [floor, settledFloor]);
 
   // 8-direction zoom on search
   useEffect(() => {
@@ -434,294 +698,67 @@ export function LivingBookcase({
     return set;
   }, [resultCount, zoomTrigger, spotlightMode]);
 
+  const activeSlot = FLOOR_SLOT_INDEX[floor];
   const isDeep = floor === "deep_stacks";
-  const floorTransitionClass =
-    floorAnim.dir === "down"
-      ? "animate-floor-down"
-      : floorAnim.dir === "up"
-        ? "animate-floor-up"
-        : "";
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 z-[1] overflow-hidden transition-colors duration-700 ${
-        isDeep
-          ? "bg-[#070B12]"
-          : floor === "audiobooks"
-            ? "bg-[#160D14]"
-            : "bg-[#120D0A]"
-      }`}
+      className="pointer-events-none fixed inset-0 z-[1] overflow-hidden bg-[#070B12]"
     >
-      <div key={`${floor}-${floorAnim.key}`} className={`absolute inset-0 ${floorTransitionClass}`}>
-        {floor === "audiobooks" ? (
-          <UpperListeningLoft
-            vistaMode={vistaMode}
-            isLit={Boolean(resultCount && resultCount > 0)}
-          />
-        ) : (
-          <>
-            {/* Single GPU-cached tiled bookcase texture (warm Main Floor or cool Deep Vaults) */}
-            <div
-              className="absolute -inset-[260px] flex flex-col justify-between will-change-transform"
-              style={{
-                transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-                transition: "transform 620ms cubic-bezier(0.22, 1, 0.36, 1)",
-                backfaceVisibility: "hidden",
-                contain: "layout style paint",
-              }}
-            >
-              {STATIC_SHELVES.map((row, rowIdx) => (
-                <div
-                  key={rowIdx}
-                  className={`relative flex flex-1 flex-col justify-end border-b-[14px] ${
-                    isDeep
-                      ? "border-[#1C2A3A] bg-[#0B121B]"
-                      : "border-[#472E1E] bg-[#1C120B]"
-                  }`}
-                >
-                  <div
-                    className={`absolute inset-x-0 bottom-[-4px] h-[3px] ${
-                      isDeep ? "bg-[#314A63]/65" : "bg-[#64422B]/70"
-                    }`}
-                  />
-                  <div
-                    className={`absolute inset-x-0 bottom-[-14px] h-[4px] ${
-                      isDeep ? "bg-[#05080D]" : "bg-[#160D08]"
-                    }`}
-                  />
-
-                  <div className="flex h-full items-end gap-[3px] px-4 pt-4">
-                    {row.map((spine) => {
-                      const isLit = litIds.has(spine.id);
-                      const isSpotlight = isLit && spotlightMode;
-                      const baseColor = isDeep ? spine.deepColor : spine.color;
-                      const bandColor = isDeep ? spine.deepAccent : spine.accent;
-                      const litBg = isDeep ? "#4596AD" : "#B98324";
-                      const litGlow = isDeep
-                        ? "0 0 22px 6px rgba(103, 212, 232, 0.85)"
-                        : "0 0 22px 6px rgba(244, 196, 78, 0.9)";
-
-                      return (
-                        <div
-                          key={spine.id}
-                          className="relative shrink-0 rounded-t-[2px]"
-                          style={{
-                            width: `${spine.width}px`,
-                            height: `${spine.heightPct}%`,
-                            backgroundColor: isSpotlight
-                              ? "#FFF0A8"
-                              : isLit
-                                ? litBg
-                                : baseColor,
-                            borderLeft: "2px solid rgba(255,255,255,0.10)",
-                            borderRight: "2px solid rgba(0,0,0,0.52)",
-                            borderTop: "2px solid rgba(255,255,255,0.14)",
-                            boxShadow: isSpotlight
-                              ? "0 0 42px 16px rgba(244, 196, 78, 1), 0 0 85px 28px rgba(255, 243, 176, 0.78)"
-                              : isLit
-                                ? litGlow
-                                : "none",
-                            transform: isSpotlight
-                              ? "translateY(-12px) scale(1.12)"
-                              : isLit
-                                ? "translateY(-5px)"
-                                : "translateY(0)",
-                            zIndex: isSpotlight ? 20 : isLit ? 5 : 1,
-                            transition: isSpotlight
-                              ? "background-color 1050ms ease-out, box-shadow 1050ms ease-out, transform 1050ms cubic-bezier(0.22, 1, 0.36, 1)"
-                              : "background-color 480ms ease-out, box-shadow 480ms ease-out, transform 480ms ease-out",
-                          }}
-                        >
-                          <div
-                            className="absolute inset-x-[2px] top-[14%] h-[3px]"
-                            style={{
-                              backgroundColor: isLit
-                                ? isDeep
-                                  ? "#DCF8FF"
-                                  : "#FFF8D6"
-                                : bandColor,
-                              opacity: isLit ? 1 : 0.72,
-                            }}
-                          />
-                          {spine.hasDoubleBand && (
-                            <div
-                              className="absolute inset-x-[2px] top-[24%] h-[2px]"
-                              style={{
-                                backgroundColor: isLit
-                                  ? isDeep
-                                    ? "#DCF8FF"
-                                    : "#FFF8D6"
-                                  : bandColor,
-                                opacity: isLit ? 0.95 : 0.55,
-                              }}
-                            />
-                          )}
-                          <div
-                            className="absolute inset-x-[2px] bottom-[14%] h-[3px]"
-                            style={{
-                              backgroundColor: isLit
-                                ? isDeep
-                                  ? "#DCF8FF"
-                                  : "#FFF8D6"
-                                : bandColor,
-                              opacity: isLit ? 0.95 : 0.6,
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Vignette (cool obsidian in Deep Stacks, warm amber on Main Floor) */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background: isDeep
-                  ? "radial-gradient(circle at 50% 42%, rgba(8,14,24,0.28) 0%, rgba(6,11,20,0.78) 76%, rgba(3,6,12,0.94) 100%)"
-                  : "radial-gradient(circle at 50% 42%, rgba(18,13,10,0.26) 0%, rgba(18,13,10,0.74) 78%, rgba(10,6,4,0.9) 100%)",
-              }}
+      {/* 3-Story Vertical Camera Tower (300vh): physical vertical glide between floors */}
+      <div
+        className="relative h-[300vh] w-full will-change-transform"
+        style={{
+          transform: `translate3d(0, ${-activeSlot * 100}vh, 0)`,
+          transition: "transform 900ms cubic-bezier(0.22, 1, 0.36, 1)",
+          backfaceVisibility: "hidden",
+        }}
+      >
+        {/* Floor 0 (Top): Upper Listening Loft */}
+        <div className="relative h-[100vh] w-full overflow-hidden">
+          {(traveling || floor === "audiobooks") && (
+            <UpperListeningLoft
+              vistaMode={vistaMode}
+              isLit={floor === "audiobooks" && Boolean(resultCount && resultCount > 0)}
             />
+          )}
+          {/* Heavy timber floor/ceiling beam separating Loft and Main Floor */}
+          <div className="absolute inset-x-0 bottom-0 z-20 h-3 border-t-2 border-[#9C7828]/50 bg-[#261410] shadow-[0_6px_18px_rgba(0,0,0,0.85)]" />
+        </div>
 
-            {/* Left flickering sconce (cool teal vault lantern vs warm candle) */}
-            <div className="absolute left-4 top-20 hidden sm:block">
-              <div className="animate-candle relative flex flex-col items-center">
-                <div
-                  className="h-24 w-24 rounded-full"
-                  style={{
-                    background: isDeep
-                      ? "radial-gradient(circle, rgba(103,212,232,0.26) 0%, rgba(69,150,173,0.08) 45%, transparent 72%)"
-                      : "radial-gradient(circle, rgba(244,196,78,0.28) 0%, rgba(244,196,78,0.08) 45%, transparent 72%)",
-                  }}
-                />
-                <div
-                  className={`absolute top-5 h-3 w-2 ${
-                    isDeep ? "bg-[#CCF7FF]" : "bg-[#FFF3B0]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-7 h-2 w-3 ${
-                    isDeep ? "bg-[#67D4E8]" : "bg-[#F4C44E]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-9 h-7 w-3 border ${
-                    isDeep
-                      ? "border-[#4A758A] bg-[#1A2A38]"
-                      : "border-[#9C7828] bg-[#F5EBD6]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-16 h-2 w-7 ${
-                    isDeep
-                      ? "bg-[#162230] ring-1 ring-[#4A758A]"
-                      : "bg-[#472E1E] ring-1 ring-[#9C7828]"
-                  }`}
-                />
-              </div>
-            </div>
+        {/* Floor 1 (Middle): Main Floor Warm Bookcase */}
+        <div className="relative h-[100vh] w-full overflow-hidden">
+          {(traveling || floor === "curated") && (
+            <BookcaseFloorScene
+              isDeep={false}
+              offset={floor === "curated" ? offset : { x: 0, y: 0 }}
+              litIds={floor === "curated" ? litIds : new Set()}
+              spotlightMode={floor === "curated" && spotlightMode}
+            />
+          )}
+          {/* Heavy stone/iron vault slab separating Main Floor and Deep Stacks */}
+          <div className="absolute inset-x-0 bottom-0 z-20 h-4 border-t-2 border-[#4A758A]/60 bg-[#101924] shadow-[0_8px_22px_rgba(0,0,0,0.92)]" />
+        </div>
 
-            {/* Right flickering sconce */}
-            <div className="absolute right-4 top-20 hidden sm:block">
-              <div
-                className="animate-candle relative flex flex-col items-center"
-                style={{ animationDelay: "0.7s" }}
-              >
-                <div
-                  className="h-24 w-24 rounded-full"
-                  style={{
-                    background: isDeep
-                      ? "radial-gradient(circle, rgba(103,212,232,0.26) 0%, rgba(69,150,173,0.08) 45%, transparent 72%)"
-                      : "radial-gradient(circle, rgba(244,196,78,0.28) 0%, rgba(244,196,78,0.08) 45%, transparent 72%)",
-                  }}
-                />
-                <div
-                  className={`absolute top-5 h-3 w-2 ${
-                    isDeep ? "bg-[#CCF7FF]" : "bg-[#FFF3B0]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-7 h-2 w-3 ${
-                    isDeep ? "bg-[#67D4E8]" : "bg-[#F4C44E]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-9 h-7 w-3 border ${
-                    isDeep
-                      ? "border-[#4A758A] bg-[#1A2A38]"
-                      : "border-[#9C7828] bg-[#F5EBD6]"
-                  }`}
-                />
-                <div
-                  className={`absolute top-16 h-2 w-7 ${
-                    isDeep
-                      ? "bg-[#162230] ring-1 ring-[#4A758A]"
-                      : "bg-[#472E1E] ring-1 ring-[#9C7828]"
-                  }`}
-                />
-              </div>
-            </div>
-
-            {/* Drifting pixel dust motes */}
-            {DUST_MOTES.map((mote) => (
-              <span
-                key={mote.id}
-                className={`animate-dust absolute ${
-                  isDeep ? "bg-[#7CE4F5]/45" : "bg-[#F4C44E]/55"
-                }`}
-                style={
-                  {
-                    left: mote.left,
-                    top: mote.top,
-                    width: `${mote.size}px`,
-                    height: `${mote.size}px`,
-                    "--dust-duration": mote.duration,
-                    "--dust-delay": mote.delay,
-                  } as React.CSSProperties
-                }
-              />
-            ))}
-
-            {/* Idle blinking 8-bit pixel library cat (Main Floor only) */}
-            {!isDeep && (
-              <div className="absolute bottom-3 right-5 hidden opacity-90 sm:block">
-                <svg
-                  width="52"
-                  height="42"
-                  viewBox="0 0 13 11"
-                  shapeRendering="crispEdges"
-                  aria-hidden="true"
-                >
-                  <rect x="2" y="1" width="2" height="2" fill="#231915" />
-                  <rect x="7" y="1" width="2" height="2" fill="#231915" />
-                  <rect x="3" y="2" width="1" height="1" fill="#8C5A44" />
-                  <rect x="7" y="2" width="1" height="1" fill="#8C5A44" />
-                  <rect x="2" y="3" width="7" height="4" fill="#231915" />
-                  <g className="animate-cat-blink">
-                    <rect x="3" y="4" width="1" height="1" fill="#F4C44E" />
-                    <rect x="7" y="4" width="1" height="1" fill="#F4C44E" />
-                  </g>
-                  <rect x="5" y="5" width="1" height="1" fill="#C98A6B" />
-                  <rect x="3" y="7" width="7" height="3" fill="#231915" />
-                  <rect x="10" y="8" width="2" height="2" fill="#231915" />
-                  <rect x="11" y="6" width="1" height="2" fill="#231915" />
-                  <rect x="3" y="10" width="2" height="1" fill="#3B2B24" />
-                  <rect x="7" y="10" width="2" height="1" fill="#3B2B24" />
-                </svg>
-              </div>
-            )}
-          </>
-        )}
+        {/* Floor 2 (Bottom): Subterranean Deep Stacks Vault */}
+        <div className="relative h-[100vh] w-full overflow-hidden">
+          {(traveling || floor === "deep_stacks") && (
+            <BookcaseFloorScene
+              isDeep={true}
+              offset={floor === "deep_stacks" ? offset : { x: 0, y: 0 }}
+              litIds={floor === "deep_stacks" ? litIds : new Set()}
+              spotlightMode={false}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Motion-blur speed streaks during floor flight or 8-direction search zoom */}
+      {/* Motion-blur speed streaks during vertical floor flight or search zoom */}
       {streakKey > 0 && (
         <div
           key={streakKey}
-          className="animate-zoom-streak absolute inset-0"
+          className="animate-zoom-streak absolute inset-0 z-30"
           style={{
             background: isDeep
               ? `repeating-linear-gradient(${streakAngle}deg, transparent 0px, transparent 22px, rgba(103, 212, 232, 0.30) 25px, transparent 30px)`
