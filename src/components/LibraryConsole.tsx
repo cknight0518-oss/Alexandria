@@ -3,16 +3,42 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookCard } from "@/components/BookCard";
 import { audioEngine } from "@/lib/audio-engine";
-import type { CatalogFacets } from "@/lib/catalog-utils";
+import {
+  filterCatalogBooks,
+  sortCatalogBooks,
+  type CatalogFacets,
+  type FilterMatchMode,
+  type SortMode,
+} from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
 import type { LibraryState } from "@/types/state";
-
-type SortMode = "length_asc" | "length_desc" | "alpha";
 
 interface ActiveSearch {
   label: string;
   query: string;
-  mode: "text" | "subject" | "mood" | "tbr" | "sent";
+  genres: string[];
+  moods: string[];
+  matchMode: FilterMatchMode;
+  mode: "filter" | "tbr" | "sent";
+}
+
+function nextShuffleSeed(current: number): number {
+  const candidate = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  return candidate === current || candidate === 0 ? current + 1 : candidate;
+}
+
+function buildSearchLabel(
+  query: string,
+  genres: string[],
+  moods: string[],
+  matchMode: FilterMatchMode
+): string {
+  const parts: string[] = [];
+  const joiner = matchMode === "all" ? " + " : ", ";
+  if (query) parts.push(query);
+  if (genres.length > 0) parts.push(genres.join(joiner));
+  if (moods.length > 0) parts.push(moods.join(joiner));
+  return parts.length > 0 ? parts.join(" · ") : "All Books";
 }
 
 interface LibraryConsoleProps {
@@ -41,8 +67,12 @@ export function LibraryConsole({
   onEditTastes,
 }: LibraryConsoleProps) {
   const [inputValue, setInputValue] = useState("");
+  const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
+  const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
+  const [matchMode, setMatchMode] = useState<FilterMatchMode>("any");
   const [activeSearch, setActiveSearch] = useState<ActiveSearch | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("length_asc");
+  const [shuffleSeed, setShuffleSeed] = useState<number>(1);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [recessing, setRecessing] = useState(false);
   const [cardsRevealed, setCardsRevealed] = useState(false);
@@ -57,50 +87,69 @@ export function LibraryConsole({
   const tbrSet = useMemo(() => new Set(state.tbr), [state.tbr]);
 
   const computeMatches = (search: ActiveSearch): CatalogBook[] => {
-    const q = search.query.trim().toLowerCase();
-    let list: CatalogBook[];
-
     if (search.mode === "tbr") {
-      list = books.filter((b) => tbrSet.has(b.slug));
-    } else if (search.mode === "sent") {
-      list = books.filter((b) => Boolean(state.sent[b.slug]));
-    } else if (search.mode === "subject") {
-      list = books.filter((b) =>
-        b.subjects.some((s) => s.toLowerCase() === q)
-      );
-    } else if (search.mode === "mood") {
-      list = books.filter((b) => b.moods.some((m) => m.toLowerCase() === q));
-    } else if (!q) {
-      list = books;
-    } else {
-      list = books.filter(
-        (b) =>
-          b.title.toLowerCase().includes(q) ||
-          b.author.toLowerCase().includes(q) ||
-          b.subjects.some((s) => s.toLowerCase().includes(q)) ||
-          b.moods.some((m) => m.toLowerCase().includes(q))
-      );
+      return books.filter((b) => tbrSet.has(b.slug));
     }
-
-    return list;
+    if (search.mode === "sent") {
+      return books.filter((b) => Boolean(state.sent[b.slug]));
+    }
+    return filterCatalogBooks(books, {
+      query: search.query,
+      genres: search.genres,
+      moods: search.moods,
+      matchMode: search.matchMode,
+    });
   };
+
+  const hasActiveFilters =
+    inputValue.trim().length > 0 ||
+    selectedGenres.length > 0 ||
+    selectedMoods.length > 0;
+
+  const previewCount = useMemo(() => {
+    if (!hasActiveFilters) return books.length;
+    return filterCatalogBooks(books, {
+      query: inputValue,
+      genres: selectedGenres,
+      moods: selectedMoods,
+      matchMode,
+    }).length;
+  }, [books, hasActiveFilters, inputValue, selectedGenres, selectedMoods, matchMode]);
 
   const results = useMemo(() => {
     if (!activeSearch) return [];
     const matched = computeMatches(activeSearch);
-    const sorted = [...matched];
-
-    if (sortMode === "length_asc") {
-      sorted.sort((a, b) => a.readingTimeMinutes - b.readingTimeMinutes);
-    } else if (sortMode === "length_desc") {
-      sorted.sort((a, b) => b.readingTimeMinutes - a.readingTimeMinutes);
-    } else {
-      sorted.sort((a, b) => a.title.localeCompare(b.title));
-    }
-
-    return sorted;
+    return sortCatalogBooks(matched, sortMode, shuffleSeed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSearch, books, sortMode, tbrSet, state.sent]);
+  }, [activeSearch, books, sortMode, shuffleSeed, tbrSet, state.sent]);
+
+  const toggleGenre = (genre: string) => {
+    audioEngine.playClick();
+    setSelectedGenres((prev) =>
+      prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
+    );
+  };
+
+  const toggleMood = (mood: string) => {
+    audioEngine.playClick();
+    setSelectedMoods((prev) =>
+      prev.includes(mood) ? prev.filter((m) => m !== mood) : [...prev, mood]
+    );
+  };
+
+  const handleClearFilters = () => {
+    audioEngine.playClick();
+    setInputValue("");
+    setSelectedGenres([]);
+    setSelectedMoods([]);
+  };
+
+  const handleShuffle = () => {
+    audioEngine.playClick();
+    setSortMode("random");
+    setShuffleSeed((prev) => nextShuffleSeed(prev));
+    setVisibleCount(PAGE_SIZE);
+  };
 
   const executeSearch = (search: ActiveSearch) => {
     if (revealTimerRef.current) {
@@ -137,9 +186,12 @@ export function LibraryConsole({
     e.preventDefault();
     const trimmed = inputValue.trim();
     executeSearch({
-      label: trimmed ? trimmed : "All Books",
+      label: buildSearchLabel(trimmed, selectedGenres, selectedMoods, matchMode),
       query: trimmed,
-      mode: "text",
+      genres: [...selectedGenres],
+      moods: [...selectedMoods],
+      matchMode,
+      mode: "filter",
     });
   };
 
@@ -158,13 +210,13 @@ export function LibraryConsole({
     }, 200);
   };
 
-  // Build quick-jump chips from saved tastes + top real collection genres
+  // Build genre chips from saved tastes + all real collection genres
   const quickGenres = useMemo(() => {
-    const preferred = state.tastes.genres.slice(0, 6);
+    const preferred = state.tastes.genres;
     const fallback = facets.genres
       .map((g) => g.label)
       .filter((g) => !preferred.includes(g));
-    return [...preferred, ...fallback].slice(0, 10);
+    return [...preferred, ...fallback];
   }, [state.tastes.genres, facets.genres]);
 
   const quickMoods = useMemo(() => {
@@ -172,7 +224,7 @@ export function LibraryConsole({
     const fallback = facets.moods
       .map((m) => m.label)
       .filter((m) => !preferred.includes(m));
-    return [...preferred, ...fallback].slice(0, 12);
+    return [...preferred, ...fallback];
   }, [state.tastes.moods, facets.moods]);
 
   // Collapsed Pill Bar + Shelf-Emerging Cards
@@ -196,18 +248,41 @@ export function LibraryConsole({
             <label className="flex items-center gap-1.5 text-xs text-[#B8A88A]">
               <span className="hidden sm:inline">Sort:</span>
               <select
+                aria-label="Sort results"
                 value={sortMode}
                 onChange={(e) => {
+                  const nextMode = e.target.value as SortMode;
                   audioEngine.playClick();
-                  setSortMode(e.target.value as SortMode);
+                  setSortMode(nextMode);
+                  if (nextMode === "random") {
+                    setShuffleSeed((prev) => nextShuffleSeed(prev));
+                    setVisibleCount(PAGE_SIZE);
+                  }
                 }}
                 className="border border-[#9C7828] bg-[#120D0A] px-2 py-1 text-xs text-[#F5EBD6] focus:border-[#F4C44E] focus:outline-none"
               >
                 <option value="length_asc">Length (Shortest)</option>
                 <option value="length_desc">Length (Longest)</option>
-                <option value="alpha">A–Z</option>
+                <option value="title_asc">Title (A–Z)</option>
+                <option value="title_desc">Title (Z–A)</option>
+                <option value="author_asc">Author (A–Z)</option>
+                <option value="author_desc">Author (Z–A)</option>
+                <option value="random">Random (Shuffled)</option>
               </select>
             </label>
+
+            <button
+              type="button"
+              onClick={handleShuffle}
+              title="Shuffle results randomly"
+              className={`pixel-btn px-3 py-1.5 font-pixel text-[9px] ${
+                sortMode === "random"
+                  ? "bg-[#9C7828] text-[#120D0A]"
+                  : "bg-[#2A1B12] text-[#F4C44E]"
+              }`}
+            >
+              🔀 SHUFFLE
+            </button>
 
             <button
               type="button"
@@ -324,7 +399,9 @@ export function LibraryConsole({
           type="submit"
           className="pixel-btn bg-[#9E2A2B] px-5 py-2.5 font-pixel text-[10px] text-[#F5EBD6]"
         >
-          SEARCH
+          {hasActiveFilters
+            ? `SEARCH (${previewCount.toLocaleString()})`
+            : "SEARCH"}
         </button>
       </form>
 
@@ -345,6 +422,9 @@ export function LibraryConsole({
               executeSearch({
                 label: "My TBR Shelf",
                 query: "",
+                genres: [],
+                moods: [],
+                matchMode: "any",
                 mode: "tbr",
               })
             }
@@ -361,6 +441,9 @@ export function LibraryConsole({
               executeSearch({
                 label: "Sent History",
                 query: "",
+                genres: [],
+                moods: [],
+                matchMode: "any",
                 mode: "sent",
               })
             }
@@ -371,51 +454,120 @@ export function LibraryConsole({
         )}
       </div>
 
-      {/* Dynamic Quick-Jump Genres from Real Collection */}
+      {/* Multi-Select Genres & Moods + Any/All Toggle */}
       <div className="mt-5 border-t border-[#472E1E] pt-4">
-        <p className="font-pixel text-[8px] text-[#B8A88A]">
-          QUICK-JUMP GENRES
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {quickGenres.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              onClick={() =>
-                executeSearch({
-                  label: genre,
-                  query: genre,
-                  mode: "subject",
-                })
-              }
-              className="border border-[#472E1E] bg-[#1C120B] px-2.5 py-1 text-xs text-[#F5EBD6] transition-colors hover:border-[#F4C44E] hover:text-[#F4C44E]"
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-pixel text-[8px] text-[#B8A88A]">
+            GENRES
+            {selectedGenres.length > 0 && (
+              <span className="ml-1.5 text-[#F4C44E]">
+                ({selectedGenres.length} SELECTED)
+              </span>
+            )}
+          </p>
+
+          <div className="flex items-center gap-2">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="text-xs text-[#B8A88A] underline decoration-[#472E1E] underline-offset-2 transition-colors hover:text-[#F4C44E]"
+              >
+                Clear
+              </button>
+            )}
+
+            <div
+              className="flex items-center gap-1 border border-[#472E1E] bg-[#120D0A] p-0.5"
+              role="group"
+              aria-label="Filter match mode"
             >
-              {genre}
-            </button>
-          ))}
+              <span className="px-1.5 text-[10px] text-[#B8A88A]">Match:</span>
+              <button
+                type="button"
+                aria-pressed={matchMode === "any"}
+                onClick={() => {
+                  audioEngine.playClick();
+                  setMatchMode("any");
+                }}
+                className={`px-2 py-0.5 font-pixel text-[8px] transition-colors ${
+                  matchMode === "any"
+                    ? "bg-[#9C7828] text-[#120D0A]"
+                    : "text-[#B8A88A] hover:text-[#F5EBD6]"
+                }`}
+              >
+                ANY
+              </button>
+              <button
+                type="button"
+                aria-pressed={matchMode === "all"}
+                onClick={() => {
+                  audioEngine.playClick();
+                  setMatchMode("all");
+                }}
+                className={`px-2 py-0.5 font-pixel text-[8px] transition-colors ${
+                  matchMode === "all"
+                    ? "bg-[#9C7828] text-[#120D0A]"
+                    : "text-[#B8A88A] hover:text-[#F5EBD6]"
+                }`}
+              >
+                ALL
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {quickGenres.map((genre) => {
+            const active = selectedGenres.includes(genre);
+            return (
+              <button
+                key={genre}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleGenre(genre)}
+                className={`border px-2.5 py-1 text-xs transition-colors ${
+                  active
+                    ? "border-[#F4C44E] bg-[#472E1E] text-[#F4C44E] shadow-[inset_0_0_0_1px_rgba(244,196,78,0.35)]"
+                    : "border-[#472E1E] bg-[#1C120B] text-[#F5EBD6] hover:border-[#F4C44E] hover:text-[#F4C44E]"
+                }`}
+              >
+                {active ? `✓ ${genre}` : genre}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Quick-Jump Moods */}
+      {/* Multi-Select Moods */}
       <div className="mt-4">
-        <p className="font-pixel text-[8px] text-[#B8A88A]">MOODS</p>
+        <p className="font-pixel text-[8px] text-[#B8A88A]">
+          MOODS
+          {selectedMoods.length > 0 && (
+            <span className="ml-1.5 text-[#F4C44E]">
+              ({selectedMoods.length} SELECTED)
+            </span>
+          )}
+        </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {quickMoods.map((mood) => (
-            <button
-              key={mood}
-              type="button"
-              onClick={() =>
-                executeSearch({
-                  label: mood,
-                  query: mood,
-                  mode: "mood",
-                })
-              }
-              className="border border-[#472E1E] bg-[#18110D] px-2.5 py-1 text-xs text-[#F4C44E] transition-colors hover:border-[#F4C44E] hover:bg-[#2A1B12]"
-            >
-              {mood}
-            </button>
-          ))}
+          {quickMoods.map((mood) => {
+            const active = selectedMoods.includes(mood);
+            return (
+              <button
+                key={mood}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleMood(mood)}
+                className={`border px-2.5 py-1 text-xs transition-colors ${
+                  active
+                    ? "border-[#F4C44E] bg-[#9E2A2B] text-[#F5EBD6] shadow-[inset_0_0_0_1px_rgba(244,196,78,0.45)]"
+                    : "border-[#472E1E] bg-[#18110D] text-[#F4C44E] hover:border-[#F4C44E] hover:bg-[#2A1B12]"
+                }`}
+              >
+                {active ? `✓ ${mood}` : mood}
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
