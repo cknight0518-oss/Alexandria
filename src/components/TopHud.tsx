@@ -50,8 +50,15 @@ export function TopHud({
           className="group flex items-center gap-2.5 text-left focus:outline-none"
           title="Return to Alexandria console"
         >
-          <span className="inline-flex h-7 w-7 items-center justify-center border-2 border-[#F4C44E] bg-[#2A1B12] font-pixel text-[11px] text-[#F4C44E] shadow-[0_0_10px_rgba(244,196,78,0.28)]">
-            A
+          <span className="inline-flex h-8 w-8 items-center justify-center overflow-hidden border-2 border-[#F4C44E] bg-[#120D0A] shadow-[0_0_12px_rgba(244,196,78,0.4)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/alexandria-logo.png"
+              alt="Alexandria Lighthouse Logo"
+              width={32}
+              height={32}
+              className="h-full w-full object-cover"
+            />
           </span>
           <span className="font-pixel text-xs tracking-widest text-[#F4C44E] group-hover:text-[#FFF1B8] sm:text-sm">
             ALEXANDRIA
