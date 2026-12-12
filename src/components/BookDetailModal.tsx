@@ -318,11 +318,15 @@ export function BookDetailModal({
                     rel="noreferrer"
                     className="pixel-btn bg-[#2D6A4F] px-3 py-1.5 font-pixel text-[8px] text-[#F5EBD6]"
                   >
-                    ⬇ DOWNLOAD ZIP
+                    ⬇ SAVE TO DEVICE (ZIP)
                   </a>
                 )}
               </div>
             </div>
+
+            <p className="mt-1.5 text-[11px] text-[#B8A88A]">
+              Full audiobooks download directly to your device rather than Google Drive.
+            </p>
 
             <button
               type="button"

@@ -205,19 +205,19 @@ Re-sequenced so **every milestone ships real, usable content** before wrapping a
 * Added `/api/v2/literature/gutenberg` (official Gutenberg OPDS), `/api/v2/literature/librivox`, `scripts/sync-librivox-matches.ts` (`public/data/librivox-matches.json` — 909 latest-complete matches), and Gutenberg mirror + `noimages` delivery support in `/api/v1/deliver`.
 * Built the 3-story vertical `500vh` Reading Room tower (Upper Listening Loft with panoramic 8-bit twilight window + Vista Mode, Main Floor `9×76` bookcase with 3× search travel, and Subterranean Deep Stacks Vaults).
 
-### Milestone 2 — The Gallery (Fine Art Wing)
-* Build `scripts/seed-art-highlights.ts` → `public/data/art-highlights.json` (~1,500–2,500 iconic CC0 Fine Art works, lazy-loaded on Gallery entry).
-* Build `/api/v2/art/search` (Cleveland Museum + AIC, strictly Fine Art mediums) and `/api/v2/drive/save` (resumable upload + direct-download fallback).
-* Build Art Taste Picker, Velvet Gallery 8-bit backdrop, Gallery cards (`referrerPolicy="no-referrer"`), Full-Screen Deep Zoom + Museum Placard modal, Personal Exhibits (with embedded snapshots), and Art Surprise Me reveal.
+### Milestone 2 — The Gallery (Fine Art Wing) *(COMPLETED)*
+* Built `scripts/seed-art-highlights.ts` → `public/data/art-highlights.json` (1,844 CC0 Fine Art works from Cleveland Museum of Art + Art Institute of Chicago, lazy-loaded on Gallery entry).
+* Built `/api/v2/art/search` (Cleveland Museum + AIC, strictly Fine Art mediums) and `/api/v2/drive/save` (resumable upload into `/Alexandria/Art/<Medium>` + direct-download fallback).
+* Built `ArtTastePicker`, `LivingGallery` (crimson-velvet walls + gold-framed pixel canvases), `GalleryConsole`, portaled `ArtworkDetailModal` (Deep Zoom up to `3.5×`, pan, curator placard, `ESC` close), Personal Exhibits (embedded snapshots), and `ArtRevealOverlay` (8-bit parting crimson velvet curtain Surprise Me reveal).
 
-### Milestone 3 — The Conservatory (Music + Mutopia Cross-Match)
-* Build `scripts/sync-mutopia.ts` → `public/data/mutopia-catalog.json` (lazy-loaded on Conservatory entry).
-* Generalize `src/lib/mailer.ts` (`application/pdf`) & `src/lib/epub-fetch.ts` (`%PDF-`) for Mutopia PDF delivery to Kindle & Drive.
-* Build `/api/v2/music/recordings` (verified PD/CC0 Internet Archive audio + cached MP3 metadata) and `src/lib/music-match.ts` cross-matcher.
-* Build Music Taste Picker, Conservatory 8-bit backdrop, Recordings + Sheet Music shelves, glowing **View Sheet Music / Go to Recording** + **Download Both Together** buttons, and Music Surprise Me reveal.
+### Milestone 3 — The Conservatory (Music + Mutopia Cross-Match) *(COMPLETED)*
+* Built `scripts/sync-mutopia.ts` → `public/data/mutopia-catalog.json` (1,948 engraved Mutopia scores, lazy-loaded on Conservatory entry).
+* Generalized `src/lib/mailer.ts` (`application/pdf`) & `src/lib/epub-fetch.ts` (`%PDF-`) for Mutopia PDF delivery to Kindle & Drive (`/Alexandria/Music/Sheet Music`).
+* Built `/api/v2/music/recordings` (verified PD/CC0 Musopen + pre-1926 `78rpm` audio + cached MP3 metadata) and `src/lib/music-match.ts` cross-matcher.
+* Built `MusicTastePicker`, `LivingConservatory` (Vintage Record & Sheet-Music Listening Parlor with sliding discs and staff-lined folios), `ConservatoryConsole` (Recordings + Sheet Music shelves with glowing **View Sheet Music / Listen to Recording** + **Download Both Together** buttons), and `MusicRevealOverlay` (spinning golden 78rpm record Surprise Me reveal).
+* Reorganized Google Drive auto-folders under `/Alexandria/{Books/Ebooks, Music/{MP3s, Sheet Music}, Art/<Medium>}` with per-section custom folder overrides in `SettingsModal.tsx` and device-download explainer for full LibriVox audiobook ZIPs.
 
-### Milestone 4 — The Grand Lobby, Camera Zoom Transitions & Grand Search
-* Build the 8-bit **Grand Lobby** opening scene with three clickable vaulted archways (Reading Room, Conservatory, Gallery).
-* Build smooth **camera zoom-in & wing-to-wing transitions** (unmounting off-screen rooms post-transition; honoring `prefers-reduced-motion`).
-* Add responsive `TopHud` Wing Switcher (compact desktop pills + single-row mobile dropdown/drawer).
-* Build **Grand Search** (instant client-side search across `catalog.json`, `art-highlights.json`, and `mutopia-catalog.json` + progressive "Search Deep Archives" live fan-out).
+### Milestone 4 — The Grand Lobby, Camera Zoom Transitions & Grand Search *(COMPLETED)*
+* Built the 8-bit **Grand Lobby** (`GrandLobby.tsx`) opening scene with three interactive vaulted wing archways (Reading Room, Gallery, Conservatory) and forward archway camera-dive transitions (`animate-arch-dive` + `animate-wing-enter`, honoring `prefers-reduced-motion`).
+* Updated `TopHud.tsx` with responsive Wing Switcher (compact desktop pills + single-row mobile dropdown).
+* Built **Grand Search** (`GrandSearchConsole.tsx`) with instant cross-media search across `catalog.json`, `art-highlights.json`, and `mutopia-catalog.json` + one-tap **"Search Deep Archives (Live)"** parallel fan-out across Gutenberg, Cleveland/AIC Museums, and Verified PD Recordings.

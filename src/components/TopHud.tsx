@@ -2,7 +2,15 @@
 
 import { signOut } from "next-auth/react";
 
-export type ActiveWing = "literature" | "art" | "music";
+export type ActiveWing = "lobby" | "literature" | "art" | "music" | "search";
+
+const WING_OPTIONS: Array<{ id: ActiveWing; label: string; shortLabel: string }> = [
+  { id: "lobby", label: "🏛️ LOBBY", shortLabel: "🏛️ Lobby" },
+  { id: "literature", label: "📖 READING", shortLabel: "📖 Reading Room" },
+  { id: "art", label: "🖼️ GALLERY", shortLabel: "🖼️ Gallery" },
+  { id: "music", label: "🎼 CONSERVATORY", shortLabel: "🎼 Conservatory" },
+  { id: "search", label: "✦ SEARCH", shortLabel: "✦ Grand Search" },
+];
 
 interface TopHudProps {
   activeWing: ActiveWing;
@@ -51,44 +59,42 @@ export function TopHud({
         </button>
 
         {isAuthenticated && isAllowed && (
-          <nav
-            aria-label="Library Wings"
-            className="flex items-center gap-1 border border-[#9C7828]/75 bg-[#120D0A] p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => onChangeWing("literature")}
-              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
-                activeWing === "literature"
-                  ? "bg-[#9C7828] text-[#120D0A]"
-                  : "text-[#B8A88A] hover:text-[#F4C44E]"
-              }`}
+          <>
+            {/* Desktop compact wing pills */}
+            <nav
+              aria-label="Library Wings"
+              className="hidden items-center gap-1 border border-[#9C7828]/75 bg-[#120D0A] p-0.5 md:flex"
             >
-              📖 READING
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeWing("art")}
-              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
-                activeWing === "art"
-                  ? "bg-[#9C7828] text-[#120D0A]"
-                  : "text-[#B8A88A] hover:text-[#F4C44E]"
-              }`}
+              {WING_OPTIONS.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => onChangeWing(w.id)}
+                  className={`px-2 py-1 font-pixel text-[8px] transition-colors ${
+                    activeWing === w.id
+                      ? "bg-[#9C7828] text-[#120D0A]"
+                      : "text-[#B8A88A] hover:text-[#F4C44E]"
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Mobile single-row wing dropdown */}
+            <select
+              aria-label="Switch Library Wing"
+              value={activeWing}
+              onChange={(e) => onChangeWing(e.target.value as ActiveWing)}
+              className="border border-[#9C7828] bg-[#120D0A] px-2 py-1 text-xs text-[#F4C44E] focus:border-[#F4C44E] focus:outline-none md:hidden"
             >
-              🖼️ GALLERY
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeWing("music")}
-              className={`px-2.5 py-1 font-pixel text-[8px] transition-colors sm:text-[9px] ${
-                activeWing === "music"
-                  ? "bg-[#9C7828] text-[#120D0A]"
-                  : "text-[#B8A88A] hover:text-[#F4C44E]"
-              }`}
-            >
-              🎼 CONSERVATORY
-            </button>
-          </nav>
+              {WING_OPTIONS.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.shortLabel}
+                </option>
+              ))}
+            </select>
+          </>
         )}
 
         <div className="flex flex-wrap items-center gap-2">

@@ -9,6 +9,12 @@ import { BookDetailModal } from "@/components/BookDetailModal";
 import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
 import { ConservatoryConsole } from "@/components/ConservatoryConsole";
 import { GalleryConsole } from "@/components/GalleryConsole";
+import {
+  GrandLobbyBackdrop,
+  GrandLobbyConsole,
+  type LobbyDestinationWing,
+} from "@/components/GrandLobby";
+import { GrandSearchConsole } from "@/components/GrandSearchConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
 import {
   LibraryStateProvider,
@@ -101,7 +107,10 @@ function AlexandriaWorkspace({
   } = useLibraryState();
 
   const [audioEnabled, setAudioEnabled] = useState(true);
-  const [activeWing, setActiveWing] = useState<ActiveWing>("literature");
+  const [activeWing, setActiveWing] = useState<ActiveWing>("lobby");
+  const [divingWing, setDivingWing] = useState<LobbyDestinationWing | null>(null);
+  const [wingTransitionKey, setWingTransitionKey] = useState(0);
+  const [grandSearchQuery, setGrandSearchQuery] = useState("");
   const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
   const [vistaMode, setVistaMode] = useState(false);
   const [zoomTrigger, setZoomTrigger] = useState(0);
@@ -180,9 +189,40 @@ function AlexandriaWorkspace({
       setSurpriseBuilding(false);
       setLitResultCount(null);
       setSelectedBook(null);
+
+      // If leaving the Grand Lobby into one of the 3 wings, play the forward archway camera dive!
+      if (
+        activeWing === "lobby" &&
+        (nextWing === "literature" || nextWing === "art" || nextWing === "music")
+      ) {
+        const prefersReduced =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!prefersReduced) {
+          setDivingWing(nextWing);
+          const t = setTimeout(() => {
+            setDivingWing(null);
+            setActiveWing(nextWing);
+            setWingTransitionKey((k) => k + 1);
+          }, 560);
+          timersRef.current.push(t);
+          return;
+        }
+      }
+
+      setDivingWing(null);
       setActiveWing(nextWing);
+      setWingTransitionKey((k) => k + 1);
     },
     [activeWing, clearChoreographyTimers]
+  );
+
+  const handleGrandSearchFromLobby = useCallback(
+    (q: string) => {
+      setGrandSearchQuery(q);
+      handleChangeWing("search");
+    },
+    [handleChangeWing]
   );
 
   const handleSaveArtTastes = async (artTastes: ArtTastes) => {
@@ -341,27 +381,31 @@ function AlexandriaWorkspace({
   return (
     <div className="relative min-h-screen">
       {/* Wing-Specific Living 8-Bit Backdrop (z-index: 1; unmounts inactive wings for mobile GPU) */}
-      {activeWing === "art" ? (
-        <LivingGallery
-          zoomTrigger={zoomTrigger}
-          resultCount={litResultCount}
-          spotlightMode={spotlightMode}
-        />
-      ) : activeWing === "music" ? (
-        <LivingConservatory
-          zoomTrigger={zoomTrigger}
-          resultCount={litResultCount}
-          spotlightMode={spotlightMode}
-        />
-      ) : (
-        <LivingBookcase
-          floor={floor}
-          vistaMode={vistaMode}
-          zoomTrigger={zoomTrigger}
-          resultCount={litResultCount}
-          spotlightMode={spotlightMode}
-        />
-      )}
+      <div key={`${activeWing}-${wingTransitionKey}`} className="animate-wing-enter">
+        {activeWing === "lobby" || activeWing === "search" ? (
+          <GrandLobbyBackdrop divingWing={divingWing} />
+        ) : activeWing === "art" ? (
+          <LivingGallery
+            zoomTrigger={zoomTrigger}
+            resultCount={litResultCount}
+            spotlightMode={spotlightMode}
+          />
+        ) : activeWing === "music" ? (
+          <LivingConservatory
+            zoomTrigger={zoomTrigger}
+            resultCount={litResultCount}
+            spotlightMode={spotlightMode}
+          />
+        ) : (
+          <LivingBookcase
+            floor={floor}
+            vistaMode={vistaMode}
+            zoomTrigger={zoomTrigger}
+            resultCount={litResultCount}
+            spotlightMode={spotlightMode}
+          />
+        )}
+      </div>
 
       {/* Vista Mode Exit Pill */}
       {vistaMode && (
@@ -402,9 +446,11 @@ function AlexandriaWorkspace({
           }}
           onLogoClick={() => {
             setEditingTastes(false);
+            setEditingArtTastes(false);
+            setEditingMusicTastes(false);
             setSelectedBook(null);
             setVistaMode(false);
-            setFloor("curated");
+            handleChangeWing("lobby");
           }}
         />
       </div>
@@ -412,7 +458,9 @@ function AlexandriaWorkspace({
       {/* Foreground Interactive Layer */}
       <main
         className={`relative z-10 mx-auto flex min-h-[calc(100vh-56px)] max-w-6xl flex-col items-center justify-center px-4 py-8 transition-opacity duration-500 ${
-          vistaMode ? "pointer-events-none opacity-0" : "opacity-100"
+          vistaMode || divingWing !== null
+            ? "pointer-events-none opacity-0"
+            : "opacity-100"
         }`}
       >
         {sessionStatus === "loading" ? (
@@ -468,6 +516,26 @@ function AlexandriaWorkspace({
             >
               RETRY SYNC
             </button>
+          </div>
+        ) : activeWing === "lobby" ? (
+          <GrandLobbyConsole
+            bookCount={books.length}
+            onEnterWing={(wing) => handleChangeWing(wing)}
+            onGrandSearch={handleGrandSearchFromLobby}
+          />
+        ) : activeWing === "search" ? (
+          <div className="w-full self-start">
+            <GrandSearchConsole
+              initialQuery={grandSearchQuery}
+              books={books}
+              state={state}
+              onPatchState={patchState}
+              onSelectBook={(book) => {
+                audioEngine.playClick();
+                setSelectedBook(book);
+              }}
+              onOpenWing={(wing) => handleChangeWing(wing)}
+            />
           </div>
         ) : showTastePicker ? (
           <TastePicker

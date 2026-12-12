@@ -17,7 +17,6 @@ const FOLDER_TARGET_META: Array<{
 }> = [
   { key: "root", label: "Root Library", defaultPath: "/Alexandria" },
   { key: "books", label: "Books · Ebooks", defaultPath: "/Alexandria/Books/Ebooks" },
-  { key: "audiobooks", label: "Books · Audiobooks", defaultPath: "/Alexandria/Books/Audiobooks" },
   { key: "audio", label: "Music · MP3s", defaultPath: "/Alexandria/Music/MP3s" },
   { key: "sheetMusic", label: "Music · Sheet Music", defaultPath: "/Alexandria/Music/Sheet Music" },
   { key: "art", label: "Art (by Medium)", defaultPath: "/Alexandria/Art/<Medium>" },

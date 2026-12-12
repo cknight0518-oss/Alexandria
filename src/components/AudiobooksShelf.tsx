@@ -430,10 +430,15 @@ export function AudiobooksShelf({
                   rel="noreferrer"
                   className="pixel-btn bg-[#2D6A4F] px-4 py-2.5 font-pixel text-[9px] text-[#F5EBD6]"
                 >
-                  ⬇ DOWNLOAD FULL BOOK (ZIP)
+                  ⬇ DOWNLOAD TO DEVICE (ZIP)
                 </a>
               )}
             </div>
+
+            <p className="mt-2 text-[11px] text-[#B8A88A]">
+              Note: Full audiobooks save directly to your device (not Google Drive)
+              because unabridged MP3 archives can exceed 500 MB.
+            </p>
 
             {/* Compatibility Guide */}
             <div className="mt-3">
