@@ -12,6 +12,7 @@ import {
 const FEED_URL = `${STANDARD_EBOOKS_ORIGIN}/feeds/atom/new-releases`;
 const CATALOG_PATH = path.join(process.cwd(), "public", "data", "catalog.json");
 const DELAY_MS = 750;
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -24,15 +25,34 @@ async function readExistingCatalog(): Promise<CatalogData> {
     if (Array.isArray(parsed.books)) {
       return parsed;
     }
-  } catch {
-    // Fall through to empty catalog if file does not exist yet
+    throw new Error(
+      `Safeguard triggered: ${CATALOG_PATH} does not contain a valid books array.`
+    );
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      return {
+        updatedAt: new Date().toISOString(),
+        count: 0,
+        books: [],
+      };
+    }
+    throw err;
   }
+}
 
-  return {
-    updatedAt: new Date().toISOString(),
-    count: 0,
-    books: [],
-  };
+function isValidCatalogBook(book: CatalogBook): boolean {
+  return Boolean(
+    book &&
+      typeof book.slug === "string" &&
+      book.slug.trim().length > 0 &&
+      typeof book.title === "string" &&
+      book.title.trim().length > 0 &&
+      typeof book.author === "string" &&
+      book.author.trim().length > 0 &&
+      typeof book.epubUrl === "string" &&
+      book.epubUrl.startsWith("https://")
+  );
 }
 
 async function fetchNewReleaseUrls(): Promise<string[]> {
@@ -42,6 +62,7 @@ async function fetchNewReleaseUrls(): Promise<string[]> {
       Accept: "application/atom+xml,application/xml,text/xml",
     },
     redirect: "follow",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -51,6 +72,12 @@ async function fetchNewReleaseUrls(): Promise<string[]> {
   }
 
   const xml = await response.text();
+  if (!/<feed[\s>]/i.test(xml)) {
+    throw new Error(
+      `Safeguard triggered: ${FEED_URL} did not return a valid Atom <feed> document (possible upstream outage).`
+    );
+  }
+
   const $ = cheerio.load(xml, { xmlMode: true });
   const urls: string[] = [];
 
@@ -98,8 +125,12 @@ async function main() {
     const url = newUrls[i];
     try {
       const book = await parseBook(url);
-      newBooks.push(book);
-      console.log(`Parsed new release: ${book.title} (${book.author})`);
+      if (!isValidCatalogBook(book)) {
+        console.warn(`Skipping invalid parsed book from ${url}`);
+      } else {
+        newBooks.push(book);
+        console.log(`Parsed new release: ${book.title} (${book.author})`);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Failed to parse ${url}: ${message}`);
@@ -116,6 +147,11 @@ async function main() {
   }
 
   const mergedBooks = [...newBooks, ...existing.books];
+  if (mergedBooks.length <= existing.books.length) {
+    throw new Error(
+      `Safeguard triggered: merged catalog count (${mergedBooks.length}) did not grow from existing (${existing.books.length}). Leaving ${CATALOG_PATH} untouched.`
+    );
+  }
   const updatedCatalog: CatalogData = {
     updatedAt: new Date().toISOString(),
     count: mergedBooks.length,

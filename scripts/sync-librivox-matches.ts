@@ -6,6 +6,8 @@ import type { LibriVoxMatchMap } from "../src/types/literature";
 const LIBRIVOX_API = "https://librivox.org/api/feed/audiobooks/";
 const CATALOG_PATH = path.join(process.cwd(), "public", "data", "catalog.json");
 const OUTPUT_PATH = path.join(process.cwd(), "public", "data", "librivox-matches.json");
+const REQUEST_TIMEOUT_MS = 15_000;
+const MIN_RETENTION_RATIO = 0.9;
 
 interface RawLibriVoxItem {
   id: string;
@@ -37,7 +39,28 @@ function extractLastName(raw: string): string {
   return parts[parts.length - 1] ?? "";
 }
 
+async function readExistingMatches(): Promise<{
+  count: number;
+  raw: string | null;
+}> {
+  try {
+    const raw = await fs.readFile(OUTPUT_PATH, "utf8");
+    const parsed = JSON.parse(raw) as LibriVoxMatchMap;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return { count: Object.keys(parsed).length, raw };
+    }
+    throw new Error("Existing librivox-matches.json is not a JSON object.");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      return { count: 0, raw: null };
+    }
+    throw err;
+  }
+}
+
 async function main() {
+  const existing = await readExistingMatches();
   const rawCatalog = await fs.readFile(CATALOG_PATH, "utf8");
   const catalog = JSON.parse(rawCatalog) as CatalogData;
 
@@ -59,19 +82,30 @@ async function main() {
   const matchMeta = new Map<string, { numericId: number; secs: number }>();
   const pageSize = 500;
   const maxPages = 45; // up to ~22,500 audiobooks
+  let hadUpstreamError = false;
 
   for (let page = 0; page < maxPages; page++) {
     const offset = page * pageSize;
     const url = `${LIBRIVOX_API}?format=json&limit=${pageSize}&offset=${offset}`;
-    const res = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "AlexandriaLibrary/2.0 (catalog match sync)",
-      },
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "AlexandriaLibrary/2.0 (catalog match sync)",
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      hadUpstreamError = true;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`LibriVox fetch failed at offset ${offset} (${msg}), stopping.`);
+      break;
+    }
 
     if (res.status === 404) break;
     if (!res.ok) {
+      hadUpstreamError = true;
       console.warn(`LibriVox returned HTTP ${res.status} at offset ${offset}, stopping.`);
       break;
     }
@@ -128,9 +162,44 @@ async function main() {
     await new Promise((r) => setTimeout(r, 200));
   }
 
-  await fs.writeFile(OUTPUT_PATH, JSON.stringify(matches, null, 2), "utf8");
+  const sortedKeys = Object.keys(matches).sort();
+  const newCount = sortedKeys.length;
+  const minAllowed = Math.floor(existing.count * MIN_RETENTION_RATIO);
+
+  if (newCount === 0) {
+    throw new Error(
+      `Safeguard triggered: LibriVox sync produced 0 matches (existing: ${existing.count}). Leaving ${OUTPUT_PATH} untouched.`
+    );
+  }
+
+  if (existing.count > 0 && newCount < minAllowed) {
+    throw new Error(
+      `Safeguard triggered: match count dropped from ${existing.count} to ${newCount} (below ${Math.round(MIN_RETENTION_RATIO * 100)}% threshold of ${minAllowed}). Leaving ${OUTPUT_PATH} untouched.`
+    );
+  }
+
+  if (hadUpstreamError && existing.count > 0 && newCount < existing.count) {
+    throw new Error(
+      `Safeguard triggered: upstream LibriVox error occurred and match count decreased (${existing.count} -> ${newCount}). Leaving ${OUTPUT_PATH} untouched.`
+    );
+  }
+
+  const orderedMatches: LibriVoxMatchMap = {};
+  for (const key of sortedKeys) {
+    orderedMatches[key] = matches[key];
+  }
+
+  const serialized = `${JSON.stringify(orderedMatches, null, 2)}\n`;
+  if (existing.raw !== null && existing.raw.trim() === serialized.trim()) {
+    console.log(
+      `LibriVox matches unchanged (${newCount} matches). Skipping write.`
+    );
+    return;
+  }
+
+  await fs.writeFile(OUTPUT_PATH, serialized, "utf8");
   console.log(
-    `Done! Wrote ${Object.keys(matches).length} Standard Ebooks <-> LibriVox matches to ${OUTPUT_PATH}`
+    `Done! Wrote ${newCount} Standard Ebooks <-> LibriVox matches to ${OUTPUT_PATH} (was ${existing.count}).`
   );
 }
 
