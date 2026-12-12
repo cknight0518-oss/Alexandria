@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { audioEngine } from "@/lib/audio-engine";
 import type { ArtworkItem } from "@/types/art";
 import type { LibraryState, PatchStateInput } from "@/types/state";
@@ -39,7 +40,33 @@ export function ArtworkDetailModal({
     origY: number;
   }>({ active: false, startX: 0, startY: 0, origX: 0, origY: 0 });
 
-  if (!artwork) return null;
+  // Reset zoom/pan whenever switching artworks and listen for Escape key
+  useEffect(() => {
+    setZoomIdx(0);
+    setPan({ x: 0, y: 0 });
+    setDriveStatus(null);
+  }, [artwork?.id]);
+
+  useEffect(() => {
+    if (!artwork) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      } else if (e.key === "+" || e.key === "=") {
+        setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1));
+      } else if (e.key === "-") {
+        setZoomIdx((i) => {
+          const next = Math.max(0, i - 1);
+          if (next === 0) setPan({ x: 0, y: 0 });
+          return next;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [artwork, onClose]);
+
+  if (!artwork || typeof document === "undefined") return null;
 
   const zoom = ZOOM_STEPS[zoomIdx];
   const isFavorited = state.savedArt.some((item) => item.id === artwork.id);
@@ -178,24 +205,36 @@ export function ArtworkDetailModal({
     draggingRef.current.active = false;
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-[#0D0407]/96 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex flex-col bg-[#0D0407]/96 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={artwork.title}
     >
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#4A1C26] bg-[#16070B] px-4 py-2.5">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-pixel text-[9px] text-[#F4C44E] sm:text-[10px]">
-            {artwork.title}
-          </p>
-          <p className="truncate text-xs text-[#B8A88A]">
-            {artwork.artist}
-            {artwork.dateDisplay ? ` · ${artwork.dateDisplay}` : ""} ·{" "}
-            {artwork.museum}
-          </p>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              onClose();
+            }}
+            className="pixel-btn shrink-0 bg-[#4A1C26] px-3 py-1.5 font-pixel text-[8px] text-[#F4C44E] sm:text-[9px]"
+          >
+            ← BACK
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-pixel text-[9px] text-[#F4C44E] sm:text-[10px]">
+              {artwork.title}
+            </p>
+            <p className="truncate text-xs text-[#B8A88A]">
+              {artwork.artist}
+              {artwork.dateDisplay ? ` · ${artwork.dateDisplay}` : ""} ·{" "}
+              {artwork.museum}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -450,6 +489,7 @@ export function ArtworkDetailModal({
           </aside>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

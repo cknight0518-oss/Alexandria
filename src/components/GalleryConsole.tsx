@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArtRevealOverlay } from "@/components/ArtRevealOverlay";
 import { ArtworkDetailModal } from "@/components/ArtworkDetailModal";
 import { audioEngine } from "@/lib/audio-engine";
 import {
@@ -42,6 +43,8 @@ interface GalleryConsoleProps {
   state: LibraryState;
   onPatchState: (patch: PatchStateInput) => Promise<LibraryState>;
   onStartSearchSequence: (resultCount: number) => void;
+  onStartArtSurprise: () => void;
+  onEndArtSurprise: () => void;
   onResetGallery: () => void;
   onEditArtTastes: () => void;
 }
@@ -52,6 +55,8 @@ export function GalleryConsole({
   state,
   onPatchState,
   onStartSearchSequence,
+  onStartArtSurprise,
+  onEndArtSurprise,
   onResetGallery,
   onEditArtTastes,
 }: GalleryConsoleProps) {
@@ -78,9 +83,11 @@ export function GalleryConsole({
   const [selectedArtwork, setSelectedArtwork] = useState<ArtworkItem | null>(
     null
   );
+  const [revealArtwork, setRevealArtwork] = useState<ArtworkItem | null>(null);
   const [selectedExhibitId, setSelectedExhibitId] = useState<string>("__fav__");
 
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const surpriseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Lazy-load art-highlights.json only when entering The Gallery
   useEffect(() => {
@@ -103,6 +110,7 @@ export function GalleryConsole({
   useEffect(() => {
     return () => {
       if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+      if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
     };
   }, []);
 
@@ -198,7 +206,8 @@ export function GalleryConsole({
 
   const handleSurpriseMe = () => {
     if (highlights.length === 0) return;
-    audioEngine.playFanfare();
+    if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+
     const tastes = state.artTastes;
     const preferred = highlights.filter((art) => {
       if (!tastes) return true;
@@ -215,9 +224,36 @@ export function GalleryConsole({
     });
     const pool = preferred.length > 0 ? preferred : highlights;
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    onStartSearchSequence(1);
-    setSelectedArtwork(pick);
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      setSelectedArtwork(pick);
+      return;
+    }
+
+    setSelectedArtwork(null);
+    setRevealArtwork(null);
+    onStartArtSurprise();
+
+    // Let the gallery glide + single hero gold frame spotlight brightly,
+    // then unveil the masterpiece behind parting crimson velvet curtains!
+    surpriseTimerRef.current = setTimeout(() => {
+      setRevealArtwork(pick);
+    }, 1550);
   };
+
+  const handleArtRevealComplete = useCallback(
+    (art: ArtworkItem) => {
+      if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+      setRevealArtwork(null);
+      onEndArtSurprise();
+      setSelectedArtwork(art);
+    },
+    [onEndArtSurprise]
+  );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -593,6 +629,11 @@ export function GalleryConsole({
           </>
         )}
 
+        <ArtRevealOverlay
+          artwork={revealArtwork}
+          onComplete={handleArtRevealComplete}
+        />
+
         <ArtworkDetailModal
           artwork={selectedArtwork}
           state={state}
@@ -759,6 +800,11 @@ export function GalleryConsole({
           </>
         )}
       </section>
+
+      <ArtRevealOverlay
+        artwork={revealArtwork}
+        onComplete={handleArtRevealComplete}
+      />
 
       <ArtworkDetailModal
         artwork={selectedArtwork}

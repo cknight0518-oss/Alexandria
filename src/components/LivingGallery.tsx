@@ -95,11 +95,13 @@ const DUST_MOTES = Array.from({ length: 12 }, (_, idx) => {
 interface LivingGalleryProps {
   zoomTrigger: number;
   resultCount: number | null;
+  spotlightMode?: boolean;
 }
 
 export function LivingGallery({
   zoomTrigger,
   resultCount,
+  spotlightMode = false,
 }: LivingGalleryProps) {
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [zooming, setZooming] = useState(false);
@@ -132,7 +134,6 @@ export function LivingGallery({
 
   const litIds = useMemo(() => {
     const set = new Set<number>();
-    if (!resultCount || resultCount <= 0) return set;
 
     const centerRow = Math.max(
       1,
@@ -142,6 +143,22 @@ export function LivingGallery({
       2,
       Math.min(FRAMES_PER_ROW - 3, Math.round(FRAMES_PER_ROW / 2 - offset.x / 180))
     );
+
+    if (spotlightMode) {
+      const centerFrames = GALLERY_WALL.flat()
+        .filter(
+          (f) =>
+            Math.abs(f.row - centerRow) <= 1 &&
+            Math.abs(f.col - centerCol) <= 1
+        )
+        .map((f) => f.id);
+      if (centerFrames.length > 0) {
+        set.add(centerFrames[Math.abs(zoomTrigger * 5 + 1) % centerFrames.length]);
+      }
+      return set;
+    }
+
+    if (!resultCount || resultCount <= 0) return set;
 
     const visible = GALLERY_WALL.flat()
       .filter(
@@ -162,7 +179,7 @@ export function LivingGallery({
       set.add(visible[Math.floor(rand() * visible.length)]);
     }
     return set;
-  }, [resultCount, zoomTrigger, offset.x, offset.y]);
+  }, [resultCount, zoomTrigger, spotlightMode, offset.x, offset.y]);
 
   return (
     <div
@@ -190,20 +207,30 @@ export function LivingGallery({
           >
             {row.map((frame) => {
               const isLit = litIds.has(frame.id);
+              const isSpotlight = isLit && spotlightMode;
               return (
                 <div
                   key={frame.id}
-                  className="relative shrink-0 p-[7px] transition-all duration-500"
+                  className="relative shrink-0 p-[7px] transition-all duration-700"
                   style={{
                     width: `${frame.width}px`,
                     height: `${frame.height}px`,
-                    background: isLit
-                      ? "linear-gradient(135deg, #FFF0A8 0%, #D4A43A 50%, #9C7828 100%)"
-                      : "linear-gradient(135deg, #B58A34 0%, #7C5B1D 55%, #4A330F 100%)",
-                    boxShadow: isLit
-                      ? "0 0 36px 10px rgba(244, 196, 78, 0.72), 0 12px 24px rgba(0,0,0,0.8)"
-                      : "0 10px 22px rgba(0,0,0,0.75)",
-                    transform: isLit ? "translateY(-4px) scale(1.04)" : "none",
+                    background: isSpotlight
+                      ? "linear-gradient(135deg, #FFFDF0 0%, #F4C44E 50%, #D4A43A 100%)"
+                      : isLit
+                        ? "linear-gradient(135deg, #FFF0A8 0%, #D4A43A 50%, #9C7828 100%)"
+                        : "linear-gradient(135deg, #B58A34 0%, #7C5B1D 55%, #4A330F 100%)",
+                    boxShadow: isSpotlight
+                      ? "0 0 65px 24px rgba(244, 196, 78, 0.95), 0 0 110px 36px rgba(255, 243, 176, 0.75)"
+                      : isLit
+                        ? "0 0 36px 10px rgba(244, 196, 78, 0.72), 0 12px 24px rgba(0,0,0,0.8)"
+                        : "0 10px 22px rgba(0,0,0,0.75)",
+                    transform: isSpotlight
+                      ? "translateY(-10px) scale(1.16)"
+                      : isLit
+                        ? "translateY(-4px) scale(1.04)"
+                        : "none",
+                    zIndex: isSpotlight ? 25 : isLit ? 5 : 1,
                   }}
                 >
                   {/* Brass gallery placard light cone */}

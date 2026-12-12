@@ -308,6 +308,32 @@
   animation: zoomStreak 1050ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes curtainPartLeft {
+  0%, 38% {
+    transform: translateX(0%);
+  }
+  72%, 100% {
+    transform: translateX(-104%);
+  }
+}
+
+@keyframes curtainPartRight {
+  0%, 38% {
+    transform: translateX(0%);
+  }
+  72%, 100% {
+    transform: translateX(104%);
+  }
+}
+
+.animate-curtain-left {
+  animation: curtainPartLeft 2600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-curtain-right {
+  animation: curtainPartRight 2600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Vertical floor transition animations (dive down to Deep Stacks / fly up to Loft) */
 @keyframes floorDiveDown {
   0% {

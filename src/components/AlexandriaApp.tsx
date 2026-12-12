@@ -320,6 +320,7 @@ function AlexandriaWorkspace({
         <LivingGallery
           zoomTrigger={zoomTrigger}
           resultCount={litResultCount}
+          spotlightMode={spotlightMode}
         />
       ) : (
         <LivingBookcase
@@ -457,11 +458,34 @@ function AlexandriaWorkspace({
             }
           />
         ) : activeWing === "art" ? (
-          <div className="w-full self-start">
+          <div
+            className={`w-full self-start transition-opacity duration-300 ${
+              surpriseBuilding
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+            }`}
+          >
             <GalleryConsole
               state={state}
               onPatchState={patchState}
               onStartSearchSequence={handleStartSearchSequence}
+              onStartArtSurprise={() => {
+                clearChoreographyTimers();
+                audioEngine.playWhoosh();
+                setSpotlightMode(false);
+                setLitResultCount(null);
+                setSurpriseBuilding(true);
+                setZoomTrigger((n) => n + 1);
+                const tSpot = setTimeout(() => {
+                  setSpotlightMode(true);
+                }, 620);
+                timersRef.current.push(tSpot);
+              }}
+              onEndArtSurprise={() => {
+                clearChoreographyTimers();
+                setSpotlightMode(false);
+                setSurpriseBuilding(false);
+              }}
               onResetGallery={handleResetBookcase}
               onEditArtTastes={() => {
                 audioEngine.playClick();
