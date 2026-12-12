@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { ProceduralBookCover } from "@/components/ProceduralBookCover";
 import { audioEngine } from "@/lib/audio-engine";
@@ -75,6 +75,7 @@ export function DeepStacksShelf({
   } | null>(null);
   const [matchedAudio, setMatchedAudio] = useState<LibriVoxAudiobook | null>(null);
   const [checkingAudio, setCheckingAudio] = useState(false);
+  const searchAbortRef = useRef<AbortController | null>(null);
 
   const standardLookup = useMemo(() => {
     const map = new Map<string, CatalogBook>();
@@ -88,6 +89,12 @@ export function DeepStacksShelf({
 
   const fetchGutenberg = useCallback(
     async (searchQuery: string, topic: string, pageNum: number) => {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+
       setLoading(true);
       setError(null);
       try {
@@ -98,7 +105,7 @@ export function DeepStacksShelf({
 
         const res = await fetch(
           `/api/v2/literature/gutenberg?${params.toString()}`,
-          { credentials: "same-origin" }
+          { credentials: "same-origin", signal: controller.signal }
         );
         const body = (await res.json().catch(() => null)) as
           | GutenbergSearchResponse
@@ -113,13 +120,18 @@ export function DeepStacksShelf({
         }
         setData(body as GutenbergSearchResponse);
       } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
         setError(
           err instanceof Error
             ? err.message
             : "Could not reach Project Gutenberg."
         );
       } finally {
-        setLoading(false);
+        if (searchAbortRef.current === controller) {
+          setLoading(false);
+        }
       }
     },
     []
@@ -409,7 +421,9 @@ export function DeepStacksShelf({
                           <div className="flex items-center justify-between border-t border-[#472E1E]/80 pt-2">
                             <span>PG #{book.gutenbergId}</span>
                             <span className="text-[#F4C44E]">
-                              {book.downloadCount.toLocaleString()} ↓
+                              {book.downloadCount > 0
+                                ? `${book.downloadCount.toLocaleString()} ↓`
+                                : "EPUB"}
                             </span>
                           </div>
                         </div>

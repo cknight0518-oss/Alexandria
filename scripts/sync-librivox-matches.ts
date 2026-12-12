@@ -12,10 +12,13 @@ interface RawLibriVoxItem {
   title?: string;
   language?: string;
   totaltime?: string;
+  totaltimesecs?: number;
   url_zip_file?: string;
   url_librivox?: string;
   authors?: Array<{ first_name?: string; last_name?: string }>;
 }
+
+const PARTIAL_TITLE_REGEX = /\b(partial|excerpt|sample|version\s*x|in progress|chapters?\s*\d+\s*[-–])\b/i;
 
 function normalizeTitle(raw: string): string {
   return raw
@@ -53,6 +56,7 @@ async function main() {
   );
 
   const matches: LibriVoxMatchMap = {};
+  const matchMeta = new Map<string, { numericId: number; secs: number }>();
   const pageSize = 500;
   const maxPages = 45; // up to ~22,500 audiobooks
 
@@ -79,7 +83,10 @@ async function main() {
     for (const item of items) {
       if (item.language && item.language.toLowerCase() !== "english") continue;
       if (!item.title || !item.url_zip_file) continue;
+      const secs = Number(item.totaltimesecs ?? 0) || 0;
+      if (secs <= 0 || PARTIAL_TITLE_REGEX.test(item.title)) continue;
 
+      const numericId = Number.parseInt(String(item.id), 10) || 0;
       const key = normalizeTitle(item.title);
       const candidates = titleIndex.get(key);
       if (!candidates) continue;
@@ -91,8 +98,15 @@ async function main() {
       );
 
       for (const candidate of candidates) {
-        if (matches[candidate.slug]) continue;
-        if (!candidate.authorLast || lvLastNames.has(candidate.authorLast)) {
+        if (candidate.authorLast && !lvLastNames.has(candidate.authorLast)) {
+          continue;
+        }
+        const prev = matchMeta.get(candidate.slug);
+        // Prefer the latest complete recording (highest LibriVox ID),
+        // unless the newer one is suspiciously short (<40% of an existing complete version)
+        const isSuspiciouslyShort = prev && secs < prev.secs * 0.4;
+        if (!prev || (numericId > prev.numericId && !isSuspiciouslyShort)) {
+          matchMeta.set(candidate.slug, { numericId, secs });
           matches[candidate.slug] = {
             librivoxId: String(item.id),
             title: item.title.trim(),
