@@ -391,22 +391,97 @@ async function getStateFileModifiedTime(
   return data.modifiedTime;
 }
 
+async function findExistingFolderByName(
+  accessToken: string,
+  folderName: string
+): Promise<string | null> {
+  const escaped = escapeDriveQueryLiteral(folderName);
+  const query = `name = '${escaped}' and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
+  const params = new URLSearchParams({
+    q: query,
+    spaces: "drive",
+    orderBy: "createdTime asc",
+    pageSize: "1",
+    fields: "files(id,name,createdTime)",
+  });
+  const listResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?${params.toString()}`,
+    accessToken
+  );
+  const listData = (await listResponse.json()) as DriveFileListResponse;
+  return listData.files?.[0]?.id ?? null;
+}
+
+async function findExistingStateFileInFolder(
+  accessToken: string,
+  folderId: string
+): Promise<{ fileId: string; modifiedTime?: string } | null> {
+  const query = `name = '${STATE_FILE_NAME}' and '${folderId}' in parents and trashed = false`;
+  const params = new URLSearchParams({
+    q: query,
+    spaces: "drive",
+    orderBy: "createdTime asc",
+    pageSize: "1",
+    fields: "files(id,name,createdTime,modifiedTime)",
+  });
+  const listResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?${params.toString()}`,
+    accessToken
+  );
+  const listData = (await listResponse.json()) as DriveFileListResponse;
+  const existing = listData.files?.[0];
+  if (!existing?.id) return null;
+  return { fileId: existing.id, modifiedTime: existing.modifiedTime };
+}
+
 export async function readLibraryState(
   accessToken: string
 ): Promise<LibraryStateHandle> {
-  const folderId = await findOrCreateLibraryFolder(accessToken);
-  const { fileId, created, modifiedTime } = await findOrCreateStateFile(
+  // 1. Prefer `/Alexandria/library-state.json` if present
+  const alexandriaRoot = await findOrCreateAlexandriaRoot(accessToken);
+  const inAlexandria = await findExistingStateFileInFolder(
     accessToken,
-    folderId
+    alexandriaRoot.id
   );
 
-  if (created) {
-    return {
-      state: structuredClone(DEFAULT_LIBRARY_STATE),
-      fileId,
-      folderId,
-      modifiedTime,
-    };
+  let folderId = alexandriaRoot.id;
+  let fileId: string;
+  let modifiedTime: string | undefined;
+
+  if (inAlexandria) {
+    fileId = inAlexandria.fileId;
+    modifiedTime = inAlexandria.modifiedTime;
+  } else {
+    // 2. Fallback to legacy `/Standard Ebooks/library-state.json` for v1 users
+    const legacyFolderId = await findExistingFolderByName(
+      accessToken,
+      LIBRARY_FOLDER_NAME
+    );
+    const inLegacy = legacyFolderId
+      ? await findExistingStateFileInFolder(accessToken, legacyFolderId)
+      : null;
+
+    if (legacyFolderId && inLegacy) {
+      folderId = legacyFolderId;
+      fileId = inLegacy.fileId;
+      modifiedTime = inLegacy.modifiedTime;
+    } else {
+      // 3. Brand-new user: create `library-state.json` cleanly inside `/Alexandria`
+      const created = await findOrCreateStateFile(
+        accessToken,
+        alexandriaRoot.id
+      );
+      if (created.created) {
+        return {
+          state: structuredClone(DEFAULT_LIBRARY_STATE),
+          fileId: created.fileId,
+          folderId: alexandriaRoot.id,
+          modifiedTime: created.modifiedTime,
+        };
+      }
+      fileId = created.fileId;
+      modifiedTime = created.modifiedTime;
+    }
   }
 
   const mediaResponse = await driveFetch(

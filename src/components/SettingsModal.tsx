@@ -488,7 +488,7 @@ export function SettingsModal({
             )}
 
             <p className="mt-2 text-[11px] text-[#B8A88A]">
-              Library state stays synced in <code>/Standard Ebooks/library-state.json</code> ·{" "}
+              Library state stays synced in <code>/Alexandria/library-state.json</code> ·{" "}
               {state.tbr.length} TBR · {Object.keys(state.sent).length} delivered
             </p>
           </div>
