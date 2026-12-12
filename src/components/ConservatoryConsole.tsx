@@ -99,6 +99,7 @@ export function ConservatoryConsole({
   const [recordings, setRecordings] = useState<MusicRecording[]>([]);
   const [filteredScores, setFilteredScores] = useState<MutopiaScore[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [scoresRevealed, setScoresRevealed] = useState(false);
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [recError, setRecError] = useState<string | null>(null);
 
@@ -107,6 +108,7 @@ export function ConservatoryConsole({
   const [revealScore, setRevealScore] = useState<MutopiaScore | null>(null);
   const [selectedRec, setSelectedRec] = useState<MusicRecording | null>(null);
   const surpriseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scoreRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scoreMatchedRec, setScoreMatchedRec] = useState<MusicRecording | null>(
     null
   );
@@ -261,6 +263,10 @@ export function ConservatoryConsole({
 
   const runScoresSearch = useCallback(
     (q: string, instrument: string, era: string) => {
+      if (scoreRevealTimerRef.current) {
+        clearTimeout(scoreRevealTimerRef.current);
+        scoreRevealTimerRef.current = null;
+      }
       audioEngine.playWhoosh();
       const needle = q.trim().toLowerCase();
       const matched = scores.filter((s) => {
@@ -279,6 +285,19 @@ export function ConservatoryConsole({
       setFilteredScores(matched);
       setVisibleCount(PAGE_SIZE);
       onStartSearchSequence(matched.length);
+
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReduced) {
+        setScoresRevealed(true);
+      } else {
+        setScoresRevealed(false);
+        scoreRevealTimerRef.current = setTimeout(() => {
+          setScoresRevealed(true);
+        }, 1050);
+      }
     },
     [scores, onStartSearchSequence]
   );
@@ -978,6 +997,12 @@ export function ConservatoryConsole({
               })}
             </div>
           )
+        ) : !scoresRevealed ? (
+          <div className="flex min-h-[220px] items-center justify-center">
+            <p className="border border-[#9C7828]/80 bg-[#121B14]/88 px-4 py-2 font-pixel text-[9px] tracking-wider text-[#F4C44E]">
+              OPENING THE FOLIO CABINETS...
+            </p>
+          </div>
         ) : (
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
