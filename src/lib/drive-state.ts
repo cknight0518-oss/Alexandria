@@ -1,7 +1,9 @@
 import {
   DEFAULT_LIBRARY_STATE,
+  WING_SUBFOLDER_NAMES,
   normalizeLibraryState,
   type LibraryState,
+  type WingFolderKey,
 } from "@/types/state";
 
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
@@ -25,6 +27,7 @@ interface DriveFileEntry {
   id: string;
   name: string;
   createdTime?: string;
+  modifiedTime?: string;
 }
 
 interface DriveFileListResponse {
@@ -35,6 +38,11 @@ export interface LibraryStateHandle {
   state: LibraryState;
   fileId: string;
   folderId: string;
+  modifiedTime?: string;
+}
+
+function escapeDriveQueryLiteral(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
 async function driveFetch(
@@ -113,14 +121,16 @@ export async function findOrCreateLibraryFolder(
 }
 
 /**
- * Finds the oldest non-trashed `library-state.json` inside the canonical folder
- * (orderBy=createdTime asc) or creates a default state file if none exists.
+ * Finds or creates a named subfolder inside a parent Drive folder,
+ * selecting the oldest matching non-trashed folder to avoid duplicates.
  */
-export async function findOrCreateStateFile(
+export async function findOrCreateSubfolder(
   accessToken: string,
-  folderId: string
-): Promise<{ fileId: string; created: boolean }> {
-  const query = `name = '${STATE_FILE_NAME}' and '${folderId}' in parents and trashed = false`;
+  parentFolderId: string,
+  subfolderName: string
+): Promise<{ id: string; name: string }> {
+  const escapedName = escapeDriveQueryLiteral(subfolderName);
+  const query = `name = '${escapedName}' and '${parentFolderId}' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
   const params = new URLSearchParams({
     q: query,
     spaces: "drive",
@@ -137,7 +147,107 @@ export async function findOrCreateStateFile(
   const existing = listData.files?.[0];
 
   if (existing?.id) {
-    return { fileId: existing.id, created: false };
+    return { id: existing.id, name: existing.name || subfolderName };
+  }
+
+  const createResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?fields=id,name`,
+    accessToken,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({
+        name: subfolderName,
+        parents: [parentFolderId],
+        mimeType: FOLDER_MIME_TYPE,
+      }),
+    }
+  );
+
+  const created = (await createResponse.json()) as { id?: string; name?: string };
+  if (!created.id) {
+    throw new DriveApiError(
+      `Google Drive did not return a subfolder ID for "${subfolderName}"`,
+      502
+    );
+  }
+
+  return { id: created.id, name: created.name || subfolderName };
+}
+
+/**
+ * Resolves the target Google Drive folder for a given wing:
+ * - Books: custom wingFolders.books -> v1 driveFolderId -> auto `/Books` subfolder
+ * - Audio / Sheet Music / Art: custom wingFolders[wing] -> cached auto subfolder -> auto-created subfolder under root
+ */
+export async function resolveWingDriveFolder(params: {
+  accessToken: string;
+  state: LibraryState;
+  rootFolderId: string;
+  wing: WingFolderKey;
+}): Promise<{ folderId: string; folderName: string; shouldCache: boolean }> {
+  const { accessToken, state, rootFolderId, wing } = params;
+  const existingRef = state.wingFolders?.[wing];
+
+  if (existingRef?.id) {
+    return {
+      folderId: existingRef.id,
+      folderName: existingRef.name,
+      shouldCache: false,
+    };
+  }
+
+  if (wing === "books" && state.driveFolderId) {
+    return {
+      folderId: state.driveFolderId,
+      folderName: state.driveFolderName || LIBRARY_FOLDER_NAME,
+      shouldCache: false,
+    };
+  }
+
+  const parentId = state.driveFolderId || rootFolderId;
+  const subName = WING_SUBFOLDER_NAMES[wing];
+  const created = await findOrCreateSubfolder(accessToken, parentId, subName);
+
+  return {
+    folderId: created.id,
+    folderName: created.name,
+    shouldCache: true,
+  };
+}
+
+/**
+ * Finds the oldest non-trashed `library-state.json` inside the canonical folder
+ * (orderBy=createdTime asc) or creates a default state file if none exists.
+ */
+export async function findOrCreateStateFile(
+  accessToken: string,
+  folderId: string
+): Promise<{ fileId: string; created: boolean; modifiedTime?: string }> {
+  const query = `name = '${STATE_FILE_NAME}' and '${folderId}' in parents and trashed = false`;
+  const params = new URLSearchParams({
+    q: query,
+    spaces: "drive",
+    orderBy: "createdTime asc",
+    pageSize: "1",
+    fields: "files(id,name,createdTime,modifiedTime)",
+  });
+
+  const listResponse = await driveFetch(
+    `${DRIVE_API_BASE}/files?${params.toString()}`,
+    accessToken
+  );
+  const listData = (await listResponse.json()) as DriveFileListResponse;
+  const existing = listData.files?.[0];
+
+  if (existing?.id) {
+    return {
+      fileId: existing.id,
+      created: false,
+      modifiedTime: existing.modifiedTime,
+    };
   }
 
   const boundary = `alexandria_state_${Date.now()}`;
@@ -161,7 +271,7 @@ export async function findOrCreateStateFile(
   ].join("\r\n");
 
   const createResponse = await driveFetch(
-    `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id`,
+    `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,modifiedTime`,
     accessToken,
     {
       method: "POST",
@@ -172,25 +282,48 @@ export async function findOrCreateStateFile(
     }
   );
 
-  const created = (await createResponse.json()) as { id?: string };
+  const created = (await createResponse.json()) as {
+    id?: string;
+    modifiedTime?: string;
+  };
   if (!created.id) {
     throw new DriveApiError("Google Drive did not return a state file ID", 502);
   }
 
-  return { fileId: created.id, created: true };
+  return {
+    fileId: created.id,
+    created: true,
+    modifiedTime: created.modifiedTime,
+  };
+}
+
+async function getStateFileModifiedTime(
+  accessToken: string,
+  fileId: string
+): Promise<string | undefined> {
+  const res = await driveFetch(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?fields=modifiedTime`,
+    accessToken
+  );
+  const data = (await res.json()) as { modifiedTime?: string };
+  return data.modifiedTime;
 }
 
 export async function readLibraryState(
   accessToken: string
 ): Promise<LibraryStateHandle> {
   const folderId = await findOrCreateLibraryFolder(accessToken);
-  const { fileId, created } = await findOrCreateStateFile(accessToken, folderId);
+  const { fileId, created, modifiedTime } = await findOrCreateStateFile(
+    accessToken,
+    folderId
+  );
 
   if (created) {
     return {
       state: structuredClone(DEFAULT_LIBRARY_STATE),
       fileId,
       folderId,
+      modifiedTime,
     };
   }
 
@@ -205,6 +338,7 @@ export async function readLibraryState(
       state: structuredClone(DEFAULT_LIBRARY_STATE),
       fileId,
       folderId,
+      modifiedTime,
     };
   }
 
@@ -214,13 +348,14 @@ export async function readLibraryState(
       state: normalizeLibraryState(parsed),
       fileId,
       folderId,
+      modifiedTime,
     };
   } catch {
-    return {
-      state: structuredClone(DEFAULT_LIBRARY_STATE),
-      fileId,
-      folderId,
-    };
+    // Never silently overwrite a corrupt/partial read with DEFAULT_LIBRARY_STATE
+    throw new DriveApiError(
+      "library-state.json on Google Drive could not be parsed as valid JSON.",
+      502
+    );
   }
 }
 
@@ -228,9 +363,9 @@ export async function writeLibraryStateFile(
   accessToken: string,
   fileId: string,
   state: LibraryState
-): Promise<void> {
-  await driveFetch(
-    `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(fileId)}?uploadType=media`,
+): Promise<string | undefined> {
+  const res = await driveFetch(
+    `${DRIVE_UPLOAD_BASE}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=modifiedTime`,
     accessToken,
     {
       method: "PATCH",
@@ -240,18 +375,50 @@ export async function writeLibraryStateFile(
       body: JSON.stringify(state, null, 2),
     }
   );
+  const data = (await res.json().catch(() => ({}))) as { modifiedTime?: string };
+  return data.modifiedTime;
 }
 
 /**
- * Conflict-safe read-mutate-write against the user's `library-state.json` on Drive.
+ * Revision-checked read-mutate-write against the user's `library-state.json` on Drive.
+ * Verifies modifiedTime before committing and retries once if a concurrent write occurred.
  */
 export async function mutateLibraryState(
   accessToken: string,
   mutator: (current: LibraryState) => LibraryState
 ): Promise<LibraryStateHandle> {
-  const { state: currentState, fileId, folderId } =
-    await readLibraryState(accessToken);
-  const nextState = normalizeLibraryState(mutator(structuredClone(currentState)));
-  await writeLibraryStateFile(accessToken, fileId, nextState);
-  return { state: nextState, fileId, folderId };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const handle = await readLibraryState(accessToken);
+    const mutated = normalizeLibraryState(
+      mutator(structuredClone(handle.state))
+    );
+    mutated.rev = handle.state.rev + 1;
+
+    if (handle.modifiedTime) {
+      const latestModified = await getStateFileModifiedTime(
+        accessToken,
+        handle.fileId
+      );
+      if (latestModified && latestModified !== handle.modifiedTime && attempt === 0) {
+        continue;
+      }
+    }
+
+    const newModifiedTime = await writeLibraryStateFile(
+      accessToken,
+      handle.fileId,
+      mutated
+    );
+    return {
+      state: mutated,
+      fileId: handle.fileId,
+      folderId: handle.folderId,
+      modifiedTime: newModifiedTime,
+    };
+  }
+
+  throw new DriveApiError(
+    "Concurrent modification detected while updating library-state.json.",
+    409
+  );
 }

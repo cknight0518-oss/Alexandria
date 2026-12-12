@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SessionProvider, useSession } from "next-auth/react";
+import { AudioPlayerProvider } from "@/components/AudioPlayerProvider";
 import { AuthGateCard } from "@/components/AuthGateCard";
 import { BookDetailModal } from "@/components/BookDetailModal";
 import { CatalogProvider, useCatalog } from "@/components/CatalogProvider";
@@ -18,12 +19,18 @@ import { TopHud } from "@/components/TopHud";
 import { audioEngine } from "@/lib/audio-engine";
 import { pickSurpriseBook } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
+import type { LibriVoxMatchMap } from "@/types/literature";
 import type { UserTastes } from "@/types/state";
 
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
-  const { books, facets, loading: catalogLoading, error: catalogError } =
-    useCatalog();
+  const {
+    books,
+    librivoxMatches,
+    facets,
+    loading: catalogLoading,
+    error: catalogError,
+  } = useCatalog();
 
   const isAuthenticated = sessionStatus === "authenticated" && Boolean(session);
   const isAllowed = Boolean(session?.allowed);
@@ -40,6 +47,7 @@ function AlexandriaShell() {
         hasRefreshError={hasRefreshError}
         userEmail={session?.user?.email}
         books={books}
+        librivoxMatches={librivoxMatches}
         facets={facets}
         catalogLoading={catalogLoading}
         catalogError={catalogError}
@@ -55,6 +63,7 @@ interface WorkspaceProps {
   hasRefreshError: boolean;
   userEmail?: string | null;
   books: CatalogBook[];
+  librivoxMatches: LibriVoxMatchMap;
   facets: ReturnType<typeof useCatalog>["facets"];
   catalogLoading: boolean;
   catalogError: string | null;
@@ -67,6 +76,7 @@ function AlexandriaWorkspace({
   hasRefreshError,
   userEmail,
   books,
+  librivoxMatches,
   facets,
   catalogLoading,
   catalogError,
@@ -348,8 +358,10 @@ function AlexandriaWorkspace({
           >
             <LibraryConsole
               books={books}
+              librivoxMatches={librivoxMatches}
               facets={facets}
               state={state}
+              kindleConfigured={Boolean(state.kindleEmail)}
               onStartSearchSequence={handleStartSearchSequence}
               onResetBookcase={handleResetBookcase}
               onSelectBook={(book) => {
@@ -362,6 +374,8 @@ function AlexandriaWorkspace({
                 audioEngine.playClick();
                 setEditingTastes(true);
               }}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onStateUpdated={applyState}
             />
           </div>
         )}
@@ -376,8 +390,11 @@ function AlexandriaWorkspace({
         book={selectedBook}
         inTbr={Boolean(selectedBook && state?.tbr.includes(selectedBook.slug))}
         sentRecord={selectedBook ? state?.sent[selectedBook.slug] : undefined}
+        audiobookMatch={
+          selectedBook ? librivoxMatches[selectedBook.slug] : undefined
+        }
         kindleConfigured={Boolean(state?.kindleEmail)}
-        driveFolderName={state?.driveFolderName}
+        driveFolderName={state?.wingFolders?.books?.name ?? state?.driveFolderName}
         onClose={() => setSelectedBook(null)}
         onToggleTbr={(slug) => void handleToggleTbr(slug)}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -402,9 +419,11 @@ function AlexandriaWorkspace({
 export function AlexandriaApp() {
   return (
     <SessionProvider>
-      <CatalogProvider>
-        <AlexandriaShell />
-      </CatalogProvider>
+      <AudioPlayerProvider>
+        <CatalogProvider>
+          <AlexandriaShell />
+        </CatalogProvider>
+      </AudioPlayerProvider>
     </SessionProvider>
   );
 }

@@ -157,15 +157,80 @@ async function downloadEpubCandidate(
   return null;
 }
 
+function isGutenbergBook(book: DeliverBookInput): boolean {
+  return (
+    book.slug.startsWith("gutenberg:") ||
+    book.epubUrl.startsWith("https://www.gutenberg.org/") ||
+    book.epubUrl.startsWith("https://gutenberg.pglaf.org/")
+  );
+}
+
+function extractGutenbergId(book: DeliverBookInput): string | null {
+  if (book.slug.startsWith("gutenberg:")) {
+    const id = book.slug.slice("gutenberg:".length).trim();
+    if (/^\d+$/.test(id)) return id;
+  }
+  const match = book.epubUrl.match(/(?:ebooks|epub)\/(\d+)/i);
+  return match?.[1] ?? null;
+}
+
+function buildGutenbergCandidates(
+  book: DeliverBookInput,
+  preferNoImages = false
+): string[] {
+  const id = extractGutenbergId(book);
+  const candidates: string[] = [];
+
+  if (preferNoImages) {
+    if (book.fallbackEpubUrl) candidates.push(book.fallbackEpubUrl);
+    if (id) {
+      candidates.push(`https://www.gutenberg.org/ebooks/${id}.epub.noimages`);
+      candidates.push(`https://gutenberg.pglaf.org/cache/epub/${id}/pg${id}.epub`);
+      candidates.push(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.epub`);
+    }
+  } else {
+    candidates.push(book.epubUrl);
+    if (id) {
+      candidates.push(`https://gutenberg.pglaf.org/cache/epub/${id}/pg${id}-images.epub`);
+      candidates.push(`https://www.gutenberg.org/cache/epub/${id}/pg${id}-images.epub`);
+      candidates.push(`https://www.gutenberg.org/ebooks/${id}.epub.noimages`);
+      candidates.push(`https://gutenberg.pglaf.org/cache/epub/${id}/pg${id}.epub`);
+    }
+    if (book.fallbackEpubUrl) candidates.push(book.fallbackEpubUrl);
+  }
+
+  return Array.from(new Set(candidates));
+}
+
 /**
- * Fetches a verified EPUB binary from Standard Ebooks.
- * Ensures ?source=download, verifies EPUB/ZIP integrity, and falls back to
- * scraping the book's canonical Standard Ebooks page if the initial URL fails.
+ * Fetches a verified EPUB binary from Standard Ebooks or Project Gutenberg.
+ * - For Standard Ebooks: ensures ?source=download, verifies EPUB/ZIP integrity,
+ *   and falls back to scraping the canonical book page if needed.
+ * - For Project Gutenberg: tries primary URL + pglaf mirror + noimages fallback.
  */
 export async function fetchVerifiedEpub(
-  book: DeliverBookInput
+  book: DeliverBookInput,
+  options?: { preferNoImages?: boolean }
 ): Promise<FetchedEpub> {
   const filename = sanitizeEpubFilename(book.author, book.title);
+
+  if (isGutenbergBook(book)) {
+    const candidates = buildGutenbergCandidates(book, options?.preferNoImages);
+    for (const candidateUrl of candidates) {
+      try {
+        const buffer = await downloadEpubCandidate(candidateUrl, false);
+        if (buffer) {
+          return { book, filename, buffer };
+        }
+      } catch {
+        // Try next Gutenberg mirror/variant
+      }
+    }
+    throw new EpubFetchError(
+      `Could not download EPUB for "${book.title}" from Project Gutenberg or its mirrors.`
+    );
+  }
+
   const primaryUrl = ensureDownloadQuery(book.epubUrl);
 
   try {

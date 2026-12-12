@@ -10,6 +10,7 @@ interface BookCardProps {
   index: number;
   inTbr: boolean;
   sentRecord?: SentBookRecord;
+  hasAudiobook?: boolean;
   recessing: boolean;
   onSelect: (book: CatalogBook) => void;
   onToggleTbr: (slug: string) => void;
@@ -20,6 +21,7 @@ export function BookCard({
   index,
   inTbr,
   sentRecord,
+  hasAudiobook = false,
   recessing,
   onSelect,
   onToggleTbr,
@@ -56,6 +58,15 @@ export function BookCard({
           {sentRecord && (
             <span className="absolute left-2 top-2 border border-[#F4C44E] bg-[#18110D]/90 px-1.5 py-0.5 font-pixel text-[8px] text-[#F4C44E]">
               {sentRecord.destinations.includes("drive") ? "SENT+DRIVE" : "SENT"}
+            </span>
+          )}
+
+          {hasAudiobook && (
+            <span
+              title="Public-domain LibriVox audiobook available"
+              className="absolute bottom-2 left-2 border border-[#F4C44E] bg-[#18110D]/92 px-1.5 py-0.5 font-pixel text-[7px] text-[#F4C44E] shadow-[0_0_10px_rgba(244,196,78,0.45)]"
+            >
+              🎧 AUDIOBOOK
             </span>
           )}
         </div>

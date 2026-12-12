@@ -2,16 +2,22 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { audioEngine } from "@/lib/audio-engine";
 import { formatReadingTime, getCoverProxyUrl } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
 import type { DeliverResponse } from "@/types/deliver";
+import type {
+  LibriVoxMatchEntry,
+  LibriVoxSearchResponse,
+} from "@/types/literature";
 import type { LibraryState, SentBookRecord } from "@/types/state";
 
 interface BookDetailModalProps {
   book: CatalogBook | null;
   inTbr: boolean;
   sentRecord?: SentBookRecord;
+  audiobookMatch?: LibriVoxMatchEntry;
   kindleConfigured: boolean;
   driveFolderName?: string;
   onClose: () => void;
@@ -24,6 +30,7 @@ export function BookDetailModal({
   book,
   inTbr,
   sentRecord,
+  audiobookMatch,
   kindleConfigured,
   driveFolderName,
   onClose,
@@ -31,9 +38,12 @@ export function BookDetailModal({
   onOpenSettings,
   onStateUpdated,
 }: BookDetailModalProps) {
+  const { playTrack, currentTrack, isPlaying } = useAudioPlayer();
   const [delivering, setDelivering] = useState<
     "kindle" | "drive" | "both" | null
   >(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [showListenHelp, setShowListenHelp] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -41,6 +51,59 @@ export function BookDetailModal({
   } | null>(null);
 
   if (!book) return null;
+
+  const isPreviewingThis =
+    Boolean(audiobookMatch) &&
+    currentTrack?.id === `librivox:${audiobookMatch?.librivoxId}` &&
+    isPlaying;
+
+  const handlePreviewAudiobook = async () => {
+    if (!audiobookMatch) return;
+    audioEngine.playClick();
+
+    if (audiobookMatch.previewStreamUrl) {
+      playTrack({
+        id: `librivox:${audiobookMatch.librivoxId}`,
+        title: audiobookMatch.title,
+        subtitle: `${book.author} · LibriVox Preview`,
+        src: audiobookMatch.previewStreamUrl,
+        kind: "audiobook",
+      });
+      return;
+    }
+
+    setLoadingPreview(true);
+    try {
+      const res = await fetch(
+        `/api/v2/literature/librivox?id=${encodeURIComponent(audiobookMatch.librivoxId)}`,
+        { credentials: "same-origin" }
+      );
+      if (!res.ok) throw new Error("Failed to load preview");
+      const data = (await res.json()) as LibriVoxSearchResponse;
+      const first = data.audiobooks?.[0];
+      if (!first?.previewStreamUrl) {
+        setStatusMessage({
+          type: "error",
+          text: "No audio preview stream found for this LibriVox recording.",
+        });
+        return;
+      }
+      playTrack({
+        id: `librivox:${audiobookMatch.librivoxId}`,
+        title: first.title,
+        subtitle: `${first.author} · Ch. 1 Preview`,
+        src: first.previewStreamUrl,
+        kind: "audiobook",
+      });
+    } catch {
+      setStatusMessage({
+        type: "error",
+        text: "Could not load LibriVox audio preview right now.",
+      });
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
 
   const folderLabel = driveFolderName ? `/${driveFolderName}` : "/Standard Ebooks";
 
@@ -219,6 +282,70 @@ export function BookDetailModal({
             {book.description || "No synopsis available for this edition."}
           </p>
         </div>
+
+        {/* Matched LibriVox Audiobook Strip */}
+        {audiobookMatch && (
+          <div className="mt-4 border border-[#F4C44E]/75 bg-[#2A1B12]/70 p-3.5 shadow-[0_0_16px_rgba(244,196,78,0.18)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-pixel text-[9px] text-[#F4C44E]">
+                  🎧 MATCHING AUDIOBOOK AVAILABLE (LIBRIVOX)
+                </p>
+                <p className="mt-1 text-xs text-[#B8A88A]">
+                  {audiobookMatch.title}
+                  {audiobookMatch.totalTime ? ` · ${audiobookMatch.totalTime}` : ""}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={loadingPreview}
+                  onClick={() => void handlePreviewAudiobook()}
+                  className="pixel-btn bg-[#472E1E] px-3 py-1.5 font-pixel text-[8px] text-[#F4C44E]"
+                >
+                  {loadingPreview
+                    ? "LOADING..."
+                    : isPreviewingThis
+                      ? "❚❚ PAUSE PREVIEW"
+                      : "▶ PREVIEW CH. 1"}
+                </button>
+                {audiobookMatch.zipUrl && (
+                  <a
+                    href={audiobookMatch.zipUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pixel-btn bg-[#2D6A4F] px-3 py-1.5 font-pixel text-[8px] text-[#F5EBD6]"
+                  >
+                    ⬇ DOWNLOAD ZIP
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowListenHelp((v) => !v)}
+              className="mt-2 text-[11px] text-[#F4C44E]/90 underline underline-offset-2 hover:text-[#F5EBD6]"
+            >
+              {showListenHelp ? "Hide compatibility guide" : "How to listen to MP3 audiobooks?"}
+            </button>
+
+            {showListenHelp && (
+              <div className="mt-2 border-t border-[#472E1E] pt-2 text-[11px] leading-relaxed text-[#B8A88A]">
+                <p>
+                  LibriVox downloads are standard DRM-free MP3s (bundled in a ZIP).
+                </p>
+                <p className="mt-1">
+                  <strong className="text-[#F5EBD6]">Best players:</strong>{" "}
+                  BookPlayer (iOS), Voice or Smart AudioBook Player (Android), Apple Books, VLC, or Google Drive.
+                </p>
+                <p className="mt-1">
+                  <strong className="text-[#F5EBD6]">Note:</strong> Works via Local Files / Uploads on Spotify &amp; YouTube Music (without chapter bookmarking); not supported on Audible.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Status banner */}
         {statusMessage && (

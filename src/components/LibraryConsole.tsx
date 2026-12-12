@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AudiobooksShelf } from "@/components/AudiobooksShelf";
 import { BookCard } from "@/components/BookCard";
+import { DeepStacksShelf } from "@/components/DeepStacksShelf";
 import { audioEngine } from "@/lib/audio-engine";
 import {
   filterCatalogBooks,
@@ -11,7 +13,10 @@ import {
   type SortMode,
 } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
+import type { LibriVoxMatchMap } from "@/types/literature";
 import type { LibraryState } from "@/types/state";
+
+type ReadingRoomShelf = "curated" | "deep_stacks" | "audiobooks";
 
 interface ActiveSearch {
   label: string;
@@ -43,29 +48,38 @@ function buildSearchLabel(
 
 interface LibraryConsoleProps {
   books: CatalogBook[];
+  librivoxMatches: LibriVoxMatchMap;
   facets: CatalogFacets;
   state: LibraryState;
+  kindleConfigured: boolean;
   onStartSearchSequence: (resultCount: number) => void;
   onResetBookcase: () => void;
   onSelectBook: (book: CatalogBook) => void;
   onToggleTbr: (slug: string) => void;
   onSurpriseMe: () => void;
   onEditTastes: () => void;
+  onOpenSettings: () => void;
+  onStateUpdated: (nextState: LibraryState) => void;
 }
 
 const PAGE_SIZE = 48;
 
 export function LibraryConsole({
   books,
+  librivoxMatches,
   facets,
   state,
+  kindleConfigured,
   onStartSearchSequence,
   onResetBookcase,
   onSelectBook,
   onToggleTbr,
   onSurpriseMe,
   onEditTastes,
+  onOpenSettings,
+  onStateUpdated,
 }: LibraryConsoleProps) {
+  const [shelf, setShelf] = useState<ReadingRoomShelf>("curated");
   const [inputValue, setInputValue] = useState("");
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
@@ -227,11 +241,75 @@ export function LibraryConsole({
     return [...preferred, ...fallback];
   }, [state.tastes.moods, facets.moods]);
 
+  const renderShelfTabs = () => (
+    <div
+      className="mx-auto mb-4 flex w-fit flex-wrap items-center justify-center gap-1.5 border-2 border-[#9C7828]/80 bg-[#18110D]/92 p-1 shadow-[0_4px_18px_rgba(0,0,0,0.65)]"
+      role="tablist"
+      aria-label="Reading Room Shelves"
+    >
+      {(
+        [
+          { id: "curated", label: `📖 CURATED (${books.length.toLocaleString()})` },
+          { id: "deep_stacks", label: "🏛️ DEEP STACKS (70K+)" },
+          { id: "audiobooks", label: "🎧 AUDIOBOOKS (20K+)" },
+        ] as const
+      ).map((tab) => {
+        const active = shelf === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => {
+              audioEngine.playClick();
+              setShelf(tab.id);
+            }}
+            className={`px-3 py-1.5 font-pixel text-[8px] transition-colors sm:text-[9px] ${
+              active
+                ? "bg-[#9C7828] text-[#120D0A]"
+                : "text-[#B8A88A] hover:bg-[#2A1B12] hover:text-[#F4C44E]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  if (shelf === "deep_stacks") {
+    return (
+      <div className="mx-auto w-full max-w-6xl">
+        {renderShelfTabs()}
+        <DeepStacksShelf
+          standardBooks={books}
+          state={state}
+          kindleConfigured={kindleConfigured}
+          onToggleTbr={onToggleTbr}
+          onOpenSettings={onOpenSettings}
+          onStateUpdated={onStateUpdated}
+          onSelectStandardBook={onSelectBook}
+        />
+      </div>
+    );
+  }
+
+  if (shelf === "audiobooks") {
+    return (
+      <div className="mx-auto w-full max-w-6xl">
+        {renderShelfTabs()}
+        <AudiobooksShelf />
+      </div>
+    );
+  }
+
   // Collapsed Pill Bar + Shelf-Emerging Cards
   if (activeSearch) {
     const visibleBooks = results.slice(0, visibleCount);
     return (
       <div className="mx-auto w-full max-w-6xl space-y-5">
+        {renderShelfTabs()}
         {/* Slim single-line collapsed search pill */}
         <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
           <p className="text-xs text-[#F5EBD6] sm:text-sm">
@@ -335,6 +413,7 @@ export function LibraryConsole({
                   index={idx}
                   inTbr={tbrSet.has(book.slug)}
                   sentRecord={state.sent[book.slug]}
+                  hasAudiobook={Boolean(librivoxMatches[book.slug])}
                   recessing={recessing}
                   onSelect={onSelectBook}
                   onToggleTbr={onToggleTbr}
@@ -364,7 +443,9 @@ export function LibraryConsole({
 
   // Expanded Search Console
   return (
-    <section className="pixel-panel mx-auto w-full max-w-2xl p-5 sm:p-7">
+    <div className="mx-auto w-full max-w-6xl">
+      {renderShelfTabs()}
+      <section className="pixel-panel mx-auto w-full max-w-2xl p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="font-pixel text-[9px] text-[#F4C44E]">
@@ -570,6 +651,7 @@ export function LibraryConsole({
           })}
         </div>
       </div>
-    </section>
+      </section>
+    </div>
   );
 }

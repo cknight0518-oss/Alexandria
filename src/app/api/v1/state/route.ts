@@ -8,6 +8,7 @@ import {
 } from "@/lib/drive-state";
 import {
   PatchStateSchema,
+  type SavedMediaSnapshot,
   type StateGetResponse,
   type StatePatchResponse,
 } from "@/types/state";
@@ -113,6 +114,24 @@ export async function PATCH(request: NextRequest) {
           };
         }
 
+        if (patch.musicTastes !== undefined) {
+          next.musicTastes = {
+            eras: Array.from(new Set(patch.musicTastes.eras)),
+            instruments: Array.from(new Set(patch.musicTastes.instruments)),
+            moods: Array.from(new Set(patch.musicTastes.moods)),
+            completed: patch.musicTastes.completed ?? true,
+          };
+        }
+
+        if (patch.artTastes !== undefined) {
+          next.artTastes = {
+            movements: Array.from(new Set(patch.artTastes.movements)),
+            mediums: Array.from(new Set(patch.artTastes.mediums)),
+            subjects: Array.from(new Set(patch.artTastes.subjects)),
+            completed: patch.artTastes.completed ?? true,
+          };
+        }
+
         if (patch.tbrAction !== undefined) {
           const { slug, action } = patch.tbrAction;
           if (action === "add") {
@@ -121,6 +140,92 @@ export async function PATCH(request: NextRequest) {
             }
           } else {
             next.tbr = next.tbr.filter((item) => item !== slug);
+          }
+        }
+
+        if (patch.savedMediaAction !== undefined) {
+          const { collection, action, id, snapshot } = patch.savedMediaAction;
+          const targetKey =
+            collection === "audio"
+              ? "savedAudio"
+              : collection === "scores"
+                ? "savedScores"
+                : "savedArt";
+
+          if (action === "remove") {
+            next[targetKey] = next[targetKey].filter((item) => item.id !== id);
+          } else if (snapshot) {
+            const entry: SavedMediaSnapshot = {
+              id: snapshot.id,
+              title: snapshot.title,
+              creator: snapshot.creator,
+              ...(snapshot.thumbUrl ? { thumbUrl: snapshot.thumbUrl } : {}),
+              ...(snapshot.sourceUrl ? { sourceUrl: snapshot.sourceUrl } : {}),
+              savedAt: snapshot.savedAt ?? new Date().toISOString(),
+            };
+            next[targetKey] = [
+              entry,
+              ...next[targetKey].filter((item) => item.id !== entry.id),
+            ];
+          }
+        }
+
+        if (patch.exhibitAction !== undefined) {
+          const { exhibitId, name, action, itemId, snapshot } =
+            patch.exhibitAction;
+          if (action === "create" && name) {
+            if (!next.exhibits[exhibitId]) {
+              next.exhibits[exhibitId] = {
+                name,
+                items: [],
+                createdAt: new Date().toISOString(),
+              };
+            } else {
+              next.exhibits[exhibitId].name = name;
+            }
+          } else if (action === "delete") {
+            delete next.exhibits[exhibitId];
+          } else if (action === "add_item" && snapshot) {
+            const exhibit =
+              next.exhibits[exhibitId] ??
+              (next.exhibits[exhibitId] = {
+                name: name || exhibitId,
+                items: [],
+                createdAt: new Date().toISOString(),
+              });
+            const entry: SavedMediaSnapshot = {
+              id: snapshot.id,
+              title: snapshot.title,
+              creator: snapshot.creator,
+              ...(snapshot.thumbUrl ? { thumbUrl: snapshot.thumbUrl } : {}),
+              ...(snapshot.sourceUrl ? { sourceUrl: snapshot.sourceUrl } : {}),
+              savedAt: snapshot.savedAt ?? new Date().toISOString(),
+            };
+            exhibit.items = [
+              entry,
+              ...exhibit.items.filter((item) => item.id !== entry.id),
+            ];
+          } else if (action === "remove_item" && itemId) {
+            const exhibit = next.exhibits[exhibitId];
+            if (exhibit) {
+              exhibit.items = exhibit.items.filter((item) => item.id !== itemId);
+            }
+          }
+        }
+
+        if (patch.wingFolderAction !== undefined) {
+          const { wing, folderId, folderName } = patch.wingFolderAction;
+          if (!next.wingFolders) {
+            next.wingFolders = {};
+          }
+          if (folderId && folderName) {
+            next.wingFolders[wing] = {
+              id: folderId,
+              name: folderName,
+              isCustom: true,
+            };
+          } else {
+            delete next.wingFolders[wing];
           }
         }
 
