@@ -498,7 +498,13 @@ function AlexandriaWorkspace({
             }
           />
         ) : activeWing === "music" ? (
-          <div className="w-full self-start">
+          <div
+            className={`w-full self-start transition-opacity duration-300 ${
+              surpriseBuilding
+                ? "pointer-events-none opacity-0"
+                : "opacity-100"
+            }`}
+          >
             <ConservatoryConsole
               state={state}
               kindleConfigured={Boolean(state.kindleEmail)}
@@ -506,6 +512,23 @@ function AlexandriaWorkspace({
               onStateUpdated={applyState}
               onOpenSettings={() => setSettingsOpen(true)}
               onStartSearchSequence={handleStartSearchSequence}
+              onStartMusicSurprise={() => {
+                clearChoreographyTimers();
+                audioEngine.playWhoosh();
+                setSpotlightMode(false);
+                setLitResultCount(null);
+                setSurpriseBuilding(true);
+                setZoomTrigger((n) => n + 1);
+                const tSpot = setTimeout(() => {
+                  setSpotlightMode(true);
+                }, 620);
+                timersRef.current.push(tSpot);
+              }}
+              onEndMusicSurprise={() => {
+                clearChoreographyTimers();
+                setSpotlightMode(false);
+                setSurpriseBuilding(false);
+              }}
               onResetConservatory={handleResetBookcase}
               onEditMusicTastes={() => {
                 audioEngine.playClick();

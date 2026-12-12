@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
+import { MusicRevealOverlay } from "@/components/MusicRevealOverlay";
 import { audioEngine } from "@/lib/audio-engine";
 import {
   findMatchingRecordingForScore,
@@ -61,6 +62,8 @@ interface ConservatoryConsoleProps {
   onStateUpdated: (nextState: LibraryState) => void;
   onOpenSettings: () => void;
   onStartSearchSequence: (resultCount: number) => void;
+  onStartMusicSurprise: () => void;
+  onEndMusicSurprise: () => void;
   onResetConservatory: () => void;
   onEditMusicTastes: () => void;
 }
@@ -73,6 +76,8 @@ export function ConservatoryConsole({
   onStateUpdated,
   onOpenSettings,
   onStartSearchSequence,
+  onStartMusicSurprise,
+  onEndMusicSurprise,
   onResetConservatory,
   onEditMusicTastes,
 }: ConservatoryConsoleProps) {
@@ -97,7 +102,9 @@ export function ConservatoryConsole({
 
   // Active modals (portaled cleanly above TopHud)
   const [selectedScore, setSelectedScore] = useState<MutopiaScore | null>(null);
+  const [revealScore, setRevealScore] = useState<MutopiaScore | null>(null);
   const [selectedRec, setSelectedRec] = useState<MusicRecording | null>(null);
+  const surpriseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scoreMatchedRec, setScoreMatchedRec] = useState<MusicRecording | null>(
     null
   );
@@ -285,7 +292,8 @@ export function ConservatoryConsole({
 
   const handleSurpriseMe = () => {
     if (scores.length === 0) return;
-    audioEngine.playFanfare();
+    if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+
     const tastes = state.musicTastes;
     const preferred = scores.filter((s) => {
       if (!tastes) return true;
@@ -301,10 +309,37 @@ export function ConservatoryConsole({
     });
     const pool = preferred.length > 0 ? preferred : scores;
     const pick = pool[Math.floor(Math.random() * pool.length)];
-    onStartSearchSequence(1);
-    setActionMsg(null);
-    setSelectedScore(pick);
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      setActionMsg(null);
+      setSelectedScore(pick);
+      return;
+    }
+
+    setSelectedScore(null);
+    setSelectedRec(null);
+    setRevealScore(null);
+    onStartMusicSurprise();
+
+    surpriseTimerRef.current = setTimeout(() => {
+      setRevealScore(pick);
+    }, 1550);
   };
+
+  const handleMusicRevealComplete = useCallback(
+    (score: MutopiaScore) => {
+      if (surpriseTimerRef.current) clearTimeout(surpriseTimerRef.current);
+      setRevealScore(null);
+      onEndMusicSurprise();
+      setActionMsg(null);
+      setSelectedScore(score);
+    },
+    [onEndMusicSurprise]
+  );
 
   const handleSaveMediaToDrive = async (params: {
     url: string;
@@ -457,6 +492,11 @@ export function ConservatoryConsole({
 
     return (
       <>
+        <MusicRevealOverlay
+          score={revealScore}
+          onComplete={handleMusicRevealComplete}
+        />
+
         {/* Recording Detail Modal */}
         {selectedRec &&
           createPortal(
