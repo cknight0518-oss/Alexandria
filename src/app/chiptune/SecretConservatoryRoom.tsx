@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 
 interface SecretConservatoryRoomProps {
   awakened: boolean;
   isPlaying: boolean;
+  roomRef?: RefObject<HTMLDivElement | null>;
 }
 
 function seededRandom(seed: number): () => number {
@@ -16,7 +17,7 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-const DUST_MOTES = Array.from({ length: 26 }, (_, idx) => {
+const DUST_MOTES = Array.from({ length: 28 }, (_, idx) => {
   const rand = seededRandom(40911 + idx * 97);
   return {
     id: idx,
@@ -29,28 +30,178 @@ const DUST_MOTES = Array.from({ length: 26 }, (_, idx) => {
   };
 });
 
-const AWAKENED_NOTES = Array.from({ length: 12 }, (_, idx) => {
+const AWAKENED_NOTES = Array.from({ length: 16 }, (_, idx) => {
   const rand = seededRandom(88123 + idx * 71);
   return {
     id: idx,
-    symbol: idx % 3 === 0 ? "♫" : "♪",
-    left: `${12 + Math.floor(rand() * 76)}%`,
-    top: `${26 + Math.floor(rand() * 54)}%`,
-    duration: `${7 + Math.floor(rand() * 7)}s`,
-    delay: `${-Math.floor(rand() * 10)}s`,
-    color: idx % 2 === 0 ? "#6EE7B7" : "#F4C44E",
+    symbol: idx % 4 === 0 ? "♫" : idx % 4 === 1 ? "♪" : idx % 4 === 2 ? "◈" : "✦",
+    left: `${8 + Math.floor(rand() * 84)}%`,
+    top: `${22 + Math.floor(rand() * 58)}%`,
+    duration: `${6 + Math.floor(rand() * 7)}s`,
+    delay: `${-Math.floor(rand() * 11)}s`,
+    color: idx % 3 === 0 ? "#5EEAD4" : idx % 3 === 1 ? "#F4C44E" : "#A78BFA",
   };
 });
 
+interface DigitizingSconceProps {
+  awakened: boolean;
+  isPlaying: boolean;
+  delay?: string;
+}
+
+/**
+ * Wall-mounted brass candle sconce that illuminates the windowless secret vault
+ * with warm amber candlelight while dormant, then digitizes into a pixelated
+ * retro-future phosphor flame + stepped holographic light halo when awakened.
+ */
+function DigitizingSconce({
+  awakened,
+  isPlaying,
+  delay = "0s",
+}: DigitizingSconceProps) {
+  return (
+    <div className="relative flex flex-col items-center">
+      {/* Dormant: Smooth Warm Amber Candlelight Pool */}
+      <div
+        className={`animate-candle pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-2xl transition-opacity duration-1000 sm:h-72 sm:w-72 ${
+          awakened ? "opacity-0" : "opacity-100"
+        }`}
+        style={{
+          animationDelay: delay,
+          background:
+            "radial-gradient(circle, rgba(244, 196, 78, 0.34) 0%, rgba(196, 118, 38, 0.14) 42%, transparent 72%)",
+        }}
+      />
+
+      {/* Awakened: Digitized Pixel-Stepped Phosphor Light Field + Scanline Halo */}
+      <div
+        className={`pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 transition-opacity duration-1000 sm:h-72 sm:w-72 ${
+          awakened ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          opacity: awakened
+            ? "calc(0.55 + var(--room-energy, 0) * 0.45)"
+            : 0,
+        }}
+      >
+        {/* Outer pixelated stepped square rings */}
+        <div
+          className="absolute inset-4 border border-[#5EEAD4]/20"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(94, 234, 212, 0.28) 0%, rgba(56, 189, 248, 0.1) 45%, transparent 72%)",
+            maskImage:
+              "repeating-linear-gradient(to bottom, #000 0px, #000 3px, transparent 3px, transparent 5px)",
+            WebkitMaskImage:
+              "repeating-linear-gradient(to bottom, #000 0px, #000 3px, transparent 3px, transparent 5px)",
+          }}
+        />
+        {/* Crisp inner 8-bit phosphor diamond */}
+        <div className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-[#5EEAD4]/35 bg-[#5EEAD4]/10 shadow-[0_0_24px_rgba(94,234,212,0.35)]" />
+      </div>
+
+      {/* Rising Pixel Sparks (only when digitized) */}
+      {awakened && (
+        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2">
+          <span
+            className="rf-anim absolute -left-2 top-2 h-1.5 w-1.5 bg-[#5EEAD4]"
+            style={{
+              animation: `pixelSparkRise ${isPlaying ? "1.4s" : "2.8s"} steps(6) infinite`,
+              animationDelay: delay,
+            }}
+          />
+          <span
+            className="rf-anim absolute left-1.5 top-4 h-1 w-1 bg-[#FEF9C3]"
+            style={{
+              animation: `pixelSparkRise ${isPlaying ? "1.8s" : "3.2s"} steps(6) infinite`,
+              animationDelay: "-0.7s",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Flame: Morphs from warm organic candle flame -> 8-bit pixelated phosphor flame */}
+      <div className="relative h-7 w-6 flex items-end justify-center">
+        {/* Warm Wax Candle Flame */}
+        <div
+          className={`animate-candle absolute bottom-0 flex flex-col items-center transition-opacity duration-700 ${
+            awakened ? "opacity-0" : "opacity-100"
+          }`}
+          style={{ animationDelay: delay }}
+        >
+          <div className="h-5 w-3 rounded-t-full rounded-b-sm bg-gradient-to-t from-[#E07A22] via-[#F4C44E] to-[#FFF7D6] shadow-[0_0_16px_6px_rgba(244,196,78,0.65)]" />
+        </div>
+
+        {/* Digitized 8-Bit Pixel Phosphor Flame */}
+        <svg
+          viewBox="0 0 12 16"
+          className={`rf-anim absolute bottom-0 h-7 w-5 transition-opacity duration-700 ${
+            awakened ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            imageRendering: "pixelated",
+            animation: awakened
+              ? `pixelFlameFlicker ${isPlaying ? "0.45s" : "1.1s"} steps(2) infinite`
+              : "none",
+            animationDelay: delay,
+            filter: "drop-shadow(0 0 8px rgba(94, 234, 212, 0.85))",
+          }}
+        >
+          {/* Outer cyan pixel flame */}
+          <rect x="5" y="1" width="2" height="2" fill="#5EEAD4" />
+          <rect x="4" y="3" width="4" height="3" fill="#5EEAD4" />
+          <rect x="2" y="6" width="8" height="5" fill="#2DD4BF" />
+          <rect x="3" y="11" width="6" height="3" fill="#0D9488" />
+          {/* Inner bright phosphor core */}
+          <rect x="4" y="6" width="4" height="5" fill="#CCFBF1" />
+          <rect x="5" y="8" width="2" height="3" fill="#FEF9C3" />
+        </svg>
+      </div>
+
+      {/* Wax Candle Pillar */}
+      <div
+        className="relative h-8 w-3.5 border transition-colors duration-700"
+        style={{
+          backgroundColor: awakened ? "#132926" : "#E6D5B8",
+          borderColor: awakened ? "#5EEAD4" : "#8A6826",
+          boxShadow: awakened ? "0 0 10px rgba(94,234,212,0.35)" : "none",
+        }}
+      >
+        {/* Tiny pixel wax drip / circuit stripe */}
+        <div
+          className="absolute right-0.5 top-1 h-3 w-0.5"
+          style={{
+            backgroundColor: awakened ? "#5EEAD4" : "#C9B38C",
+          }}
+        />
+      </div>
+
+      {/* Ornate Brass Wall Bracket */}
+      <div className="h-2 w-7 border border-[#7A5D24] bg-[#3A2816]" />
+      <div className="h-5 w-2.5 border-x border-b border-[#6E5221] bg-[#24180D]" />
+      <div
+        className="h-1.5 w-4 transition-colors duration-700"
+        style={{
+          backgroundColor: awakened ? "#5EEAD4" : "#6E5221",
+          boxShadow: awakened ? "0 0 8px #5EEAD4" : "none",
+        }}
+      />
+    </div>
+  );
+}
+
 /**
  * Isolated retro-future secret Conservatory chamber:
- * Aged stone arches, moonlit mullioned window, antique brass organ pipes, and
- * mahogany wainscoting fused with inlaid glowing phosphor-cyan circuit conduits
- * that softly awaken when the central machine is activated.
+ * Dormant: quiet, moonlit old stone & mahogany vault.
+ * Awakened: transforms into a dynamic retro-future sanctuary with scrolling
+ * phosphor perspective floor grid, racing circuit-conduit energy pulses,
+ * counter-rotating holographic astrolabe rings behind the organ, starfield
+ * observatory window, spinning tape reels, and live audio-reactive glow.
  */
 export function SecretConservatoryRoom({
   awakened,
   isPlaying,
+  roomRef,
 }: SecretConservatoryRoomProps) {
   const shelfFolios = useMemo(() => {
     const rand = seededRandom(55109);
@@ -65,18 +216,68 @@ export function SecretConservatoryRoom({
 
   return (
     <div
+      ref={roomRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#07090B]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#06080A]"
+      style={{ ["--room-energy" as string]: "0" }}
     >
-      {/* Stone & Aged Plaster Ambient Gradient (shifts warmer/phosphor when awakened) */}
+      {/* Local scoped keyframes for retro-future dynamic room animations */}
+      <style>{`
+        @keyframes conduitFlow {
+          from { stroke-dashoffset: 240; }
+          to { stroke-dashoffset: 0; }
+        }
+        @keyframes floorGridScroll {
+          from { background-position: 0 0, 0 0; }
+          to { background-position: 0 44px, 0 0; }
+        }
+        @keyframes slowSpinCw {
+          from { transform: translate(-50%, -50%) rotate(0deg); }
+          to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        @keyframes slowSpinCcw {
+          from { transform: translate(-50%, -50%) rotate(360deg); }
+          to { transform: translate(-50%, -50%) rotate(0deg); }
+        }
+        @keyframes horizonPulse {
+          0%, 100% { opacity: 0.45; }
+          50% { opacity: 0.85; }
+        }
+        @keyframes pixelFlameFlicker {
+          0% { transform: scaleY(1) translateY(0); }
+          50% { transform: scaleY(1.12) translateY(-1px); }
+          100% { transform: scaleY(0.94) translateY(1px); }
+        }
+        @keyframes pixelSparkRise {
+          0% { transform: translateY(0); opacity: 0.95; }
+          100% { transform: translateY(-28px); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rf-anim { animation: none !important; }
+        }
+      `}</style>
+
+      {/* Stone & Aged Plaster Ambient Backdrop (warm dark stone when candlelit -> phosphor when awakened) */}
       <div
-        className="absolute inset-0 transition-opacity duration-1000"
+        className="absolute inset-0 transition-all duration-1000"
         style={{
           background: awakened
-            ? "radial-gradient(ellipse at 50% 42%, rgba(28, 66, 58, 0.42) 0%, rgba(16, 17, 18, 0.92) 56%, #070809 100%)"
-            : "radial-gradient(ellipse at 50% 44%, rgba(20, 44, 46, 0.34) 0%, rgba(11, 13, 15, 0.95) 58%, #060708 100%)",
+            ? "radial-gradient(ellipse at 50% 42%, rgba(22, 78, 70, 0.46) 0%, rgba(14, 16, 22, 0.93) 58%, #050609 100%)"
+            : "radial-gradient(ellipse at 50% 44%, rgba(44, 30, 18, 0.36) 0%, rgba(14, 11, 9, 0.95) 58%, #060504 100%)",
         }}
       />
+
+      {/* Audio-Reactive Ambient Phosphor Bloom (driven by --room-energy, 0 re-renders) */}
+      {awakened && (
+        <div
+          className="absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: "calc(0.18 + var(--room-energy, 0) * 0.55)",
+            background:
+              "radial-gradient(circle at 50% 44%, rgba(94, 234, 212, 0.28) 0%, rgba(244, 196, 78, 0.1) 34%, transparent 66%)",
+          }}
+        />
+      )}
 
       {/* Subtle Pixel Stone Masonry Grid */}
       <div
@@ -88,88 +289,232 @@ export function SecretConservatoryRoom({
         }}
       />
 
-      {/* Retro-Future Phosphor Conduit Lines Inlaid in the Old Stone Walls */}
+      {/* Counter-Rotating Holographic Phosphor Astrolabe Behind the Organ */}
+      <div
+        className={`absolute left-1/2 top-[43%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-1000 sm:h-[560px] sm:w-[560px] ${
+          awakened ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        {/* Outer Cyan Wireframe Ring */}
+        <svg
+          viewBox="0 0 400 400"
+          className="rf-anim absolute left-1/2 top-1/2 h-full w-full"
+          style={{
+            animation: isPlaying
+              ? "slowSpinCw 26s linear infinite"
+              : "slowSpinCw 60s linear infinite",
+            opacity: "calc(0.28 + var(--room-energy, 0) * 0.42)",
+          }}
+        >
+          <circle
+            cx="200"
+            cy="200"
+            r="182"
+            fill="none"
+            stroke="#5EEAD4"
+            strokeWidth="1.2"
+            strokeDasharray="10 8"
+          />
+          <polygon
+            points="200,26 350,113 350,287 200,374 50,287 50,113"
+            fill="none"
+            stroke="#5EEAD4"
+            strokeWidth="1"
+            opacity="0.45"
+          />
+          <circle cx="200" cy="18" r="4" fill="#5EEAD4" />
+          <circle cx="200" cy="382" r="4" fill="#5EEAD4" />
+          <circle cx="18" cy="200" r="4" fill="#F4C44E" />
+          <circle cx="382" cy="200" r="4" fill="#F4C44E" />
+        </svg>
+
+        {/* Inner Counter-Rotating Gold Geometric Ring */}
+        <svg
+          viewBox="0 0 400 400"
+          className="rf-anim absolute left-1/2 top-1/2 h-[74%] w-[74%]"
+          style={{
+            animation: isPlaying
+              ? "slowSpinCcw 18s linear infinite"
+              : "slowSpinCcw 45s linear infinite",
+            opacity: "calc(0.24 + var(--room-energy, 0) * 0.45)",
+          }}
+        >
+          <circle
+            cx="200"
+            cy="200"
+            r="165"
+            fill="none"
+            stroke="#F4C44E"
+            strokeWidth="1.2"
+            strokeDasharray="4 10"
+          />
+          <rect
+            x="84"
+            y="84"
+            width="232"
+            height="232"
+            fill="none"
+            stroke="#F4C44E"
+            strokeWidth="1"
+            opacity="0.4"
+          />
+          <rect
+            x="84"
+            y="84"
+            width="232"
+            height="232"
+            transform="rotate(45 200 200)"
+            fill="none"
+            stroke="#5EEAD4"
+            strokeWidth="1"
+            opacity="0.35"
+          />
+        </svg>
+      </div>
+
+      {/* Inlaid Wall Circuit Conduits + Animated Racing Energy Pulses */}
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="none"
         className="absolute inset-0 h-full w-full transition-opacity duration-1000"
-        style={{ opacity: awakened ? (isPlaying ? 0.52 : 0.32) : 0.16 }}
+        style={{ opacity: awakened ? 0.8 : 0.16 }}
       >
+        {/* Base Static Engraved Channels */}
         <g
           fill="none"
-          stroke={awakened ? "#5EEAD4" : "#38BDF8"}
+          stroke={awakened ? "rgba(94, 234, 212, 0.25)" : "rgba(56, 189, 248, 0.35)"}
           strokeWidth="1.5"
           strokeLinecap="square"
         >
-          {/* Left wall conduit leading to center monolith */}
-          <polyline points="0,320 140,320 185,365 185,540 310,540 355,495 560,495" />
-          <polyline points="0,348 122,348 162,388 162,565 322,565" opacity="0.55" />
-          {/* Right wall conduit leading to center monolith */}
-          <polyline points="1440,320 1300,320 1255,365 1255,540 1130,540 1085,495 880,495" />
-          <polyline points="1440,348 1318,348 1278,388 1278,565 1118,565" opacity="0.55" />
-          {/* Vertical phosphor spines flanking the central organ arch */}
-          <polyline points="420,90 420,240 460,280 460,430" opacity="0.6" />
-          <polyline points="1020,90 1020,240 980,280 980,430" opacity="0.6" />
+          <polyline points="0,300 140,300 185,345 185,530 310,530 355,485 560,485" />
+          <polyline points="0,336 118,336 158,376 158,568 330,568" />
+          <polyline points="1440,300 1300,300 1255,345 1255,530 1130,530 1085,485 880,485" />
+          <polyline points="1440,336 1322,336 1282,376 1282,568 1110,568" />
+          <polyline points="420,60 420,230 460,270 460,420" />
+          <polyline points="1020,60 1020,230 980,270 980,420" />
         </g>
-        {/* Glowing junction nodes */}
-        <g fill={awakened ? "#6EE7B7" : "#38BDF8"}>
-          <rect x="182" y="362" width="6" height="6" />
-          <rect x="307" y="537" width="6" height="6" />
-          <rect x="1252" y="362" width="6" height="6" />
-          <rect x="1127" y="537" width="6" height="6" />
-          <rect x="417" y="237" width="6" height="6" />
-          <rect x="1017" y="237" width="6" height="6" />
+
+        {/* Live Racing Phosphor Pulses (Awakened Only) */}
+        {awakened && (
+          <g
+            fill="none"
+            strokeWidth="2.2"
+            strokeLinecap="square"
+            strokeDasharray="24 216"
+            className="rf-anim"
+            style={{
+              animation: isPlaying
+                ? "conduitFlow 2.6s linear infinite"
+                : "conduitFlow 7s linear infinite",
+            }}
+          >
+            <polyline
+              points="560,485 355,485 310,530 185,530 185,345 140,300 0,300"
+              stroke="#5EEAD4"
+            />
+            <polyline
+              points="880,485 1085,485 1130,530 1255,530 1255,345 1300,300 1440,300"
+              stroke="#5EEAD4"
+            />
+            <polyline
+              points="330,568 158,568 158,376 118,336 0,336"
+              stroke="#F4C44E"
+            />
+            <polyline
+              points="1110,568 1282,568 1282,376 1322,336 1440,336"
+              stroke="#F4C44E"
+            />
+            <polyline
+              points="460,420 460,270 420,230 420,60"
+              stroke="#A78BFA"
+            />
+            <polyline
+              points="980,420 980,270 1020,230 1020,60"
+              stroke="#A78BFA"
+            />
+          </g>
+        )}
+
+        {/* Glowing Junction Nodes */}
+        <g fill={awakened ? "#5EEAD4" : "#38BDF8"}>
+          <rect x="182" y="342" width="6" height="6" />
+          <rect x="307" y="527" width="6" height="6" />
+          <rect x="1252" y="342" width="6" height="6" />
+          <rect x="1127" y="527" width="6" height="6" />
+          <rect x="417" y="227" width="6" height="6" />
+          <rect x="1017" y="227" width="6" height="6" />
         </g>
       </svg>
 
-      {/* Tall Dusty Arched Window (Upper Left) */}
-      <div className="absolute left-[5%] top-[4%] h-[220px] w-[134px] sm:left-[8%] sm:h-[270px] sm:w-[162px]">
-        <div
-          className="relative h-full w-full overflow-hidden rounded-t-full border-4 border-[#272420] shadow-[inset_0_0_24px_rgba(0,0,0,0.88)]"
-          style={{
-            background:
-              "linear-gradient(180deg, #122130 0%, #1D3342 52%, #111A22 100%)",
-          }}
-        >
-          {/* Pale Moon */}
-          <div className="absolute right-6 top-7 h-7 w-7 rounded-full bg-[#DCEBF5]/75 shadow-[0_0_22px_6px_rgba(165,220,245,0.35)]" />
-          <div className="absolute left-3 top-14 h-2.5 w-16 bg-[#0B141C]/60" />
-          <div className="absolute right-2 top-24 h-2.5 w-20 bg-[#0B141C]/55" />
-          {/* Mullions */}
-          <div className="absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 bg-[#1D1A17]" />
-          <div className="absolute inset-x-0 top-1/3 h-1 bg-[#1D1A17]" />
-          <div className="absolute inset-x-0 top-2/3 h-1 bg-[#1D1A17]" />
-        </div>
+      {/* Wall-Mounted Candle Sconces (Primary Light Source — Visible on Mobile & Desktop) */}
+      <div className="absolute left-[4%] top-[24%] sm:left-[7%] sm:top-[28%]">
+        <DigitizingSconce awakened={awakened} isPlaying={isPlaying} delay="0s" />
       </div>
 
-      {/* Diagonal Moonlight Shaft */}
-      <div
-        className="absolute left-[4%] top-[8%] h-[120vh] w-[42vw] origin-top-left -rotate-[18deg] opacity-20 mix-blend-screen sm:w-[32vw]"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(145, 210, 232, 0.34) 0%, rgba(100, 175, 195, 0.1) 55%, transparent 92%)",
-        }}
-      />
+      <div className="absolute right-[4%] top-[24%] sm:right-[7%] sm:top-[28%]">
+        <DigitizingSconce awakened={awakened} isPlaying={isPlaying} delay="-1.1s" />
+      </div>
 
-      {/* Subtle Center Wall Halo behind the Interactive Pipe Organ */}
-      <div
-        className="absolute left-1/2 top-[12%] h-[360px] w-[min(680px,90vw)] -translate-x-1/2 rounded-t-[200px] transition-all duration-1000"
-        style={{
-          background: isPlaying
-            ? "radial-gradient(ellipse at 50% 60%, rgba(94, 234, 212, 0.14) 0%, rgba(244, 196, 78, 0.06) 45%, transparent 75%)"
-            : "radial-gradient(ellipse at 50% 60%, rgba(94, 234, 212, 0.06) 0%, transparent 70%)",
-        }}
-      />
+      {/* Secondary Upper Alcove Sconces on Wider Screens */}
+      <div className="absolute left-[22%] top-[12%] hidden md:block scale-90 opacity-90">
+        <DigitizingSconce awakened={awakened} isPlaying={isPlaying} delay="-0.6s" />
+      </div>
 
-      {/* Aged Mahogany Wainscoting & Lower Dado Rail */}
-      <div className="absolute inset-x-0 bottom-0 h-[35vh] border-t-4 border-[#322318] bg-gradient-to-b from-[#17110D] to-[#0A0807]">
+      <div className="absolute right-[22%] top-[12%] hidden md:block scale-90 opacity-90">
+        <DigitizingSconce awakened={awakened} isPlaying={isPlaying} delay="-1.7s" />
+      </div>
+
+      {/* Lower Floor: Aged Mahogany Wainscoting -> Retro-Future Scrolling Perspective Grid */}
+      <div className="absolute inset-x-0 bottom-0 h-[35vh] overflow-hidden border-t-4 border-[#322318] bg-gradient-to-b from-[#13100E] to-[#060709]">
+        {/* Antique Wainscot Panels (fades softly as hologram grid rises) */}
         <div
-          className="h-full w-full opacity-35"
+          className="absolute inset-0 transition-opacity duration-1000"
           style={{
+            opacity: awakened ? 0.18 : 0.35,
             backgroundImage:
               "repeating-linear-gradient(90deg, transparent 0px, transparent 84px, rgba(0,0,0,0.65) 84px, rgba(0,0,0,0.65) 88px, rgba(94,234,212,0.08) 88px, rgba(94,234,212,0.08) 90px)",
           }}
         />
+
+        {/* Glowing Retro-Future Horizon Line */}
+        <div
+          className={`rf-anim absolute inset-x-0 top-0 h-[3px] transition-opacity duration-1000 ${
+            awakened ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            background:
+              "linear-gradient(90deg, transparent 0%, #5EEAD4 25%, #F4C44E 50%, #5EEAD4 75%, transparent 100%)",
+            boxShadow: "0 0 18px 3px rgba(94, 234, 212, 0.5)",
+            animation: awakened ? "horizonPulse 3.5s ease-in-out infinite" : "none",
+          }}
+        />
+
+        {/* Scrolling 3D Perspective Phosphor Grid Floor */}
+        <div
+          className={`absolute inset-x-[-25%] bottom-0 top-0 transition-opacity duration-1000 ${
+            awakened ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            perspective: "340px",
+          }}
+        >
+          <div
+            className="rf-anim h-[180%] w-full origin-top"
+            style={{
+              transform: "rotateX(62deg)",
+              opacity: "calc(0.32 + var(--room-energy, 0) * 0.45)",
+              backgroundImage:
+                "linear-gradient(to bottom, rgba(94, 234, 212, 0.55) 1px, transparent 1px), linear-gradient(to right, rgba(94, 234, 212, 0.38) 1px, transparent 1px)",
+              backgroundSize: "44px 44px",
+              animation:
+                awakened && isPlaying
+                  ? "floorGridScroll 1.8s linear infinite"
+                  : awakened
+                    ? "floorGridScroll 6s linear infinite"
+                    : "none",
+            }}
+          />
+        </div>
       </div>
 
       {/* Left Dusty Shelf with Tilted Old Folios & Brass Metronome */}
@@ -214,63 +559,50 @@ export function SecretConservatoryRoom({
       </div>
 
       {/* Right Retro-Future Tape/Cylinder Rack Silhouette */}
-      <div className="absolute bottom-[20vh] right-[4%] hidden w-[170px] opacity-85 lg:block">
-        <div className="border-2 border-[#3A2B1D] bg-[#131110]/90 p-3 shadow-[0_12px_28px_rgba(0,0,0,0.85)]">
+      <div className="absolute bottom-[20vh] right-[4%] hidden w-[176px] opacity-90 lg:block">
+        <div
+          className="border-2 bg-[#111214]/92 p-3 shadow-[0_12px_28px_rgba(0,0,0,0.85)] transition-colors duration-700"
+          style={{ borderColor: awakened ? "#3A6B62" : "#3A2B1D" }}
+        >
           <div className="flex items-center justify-between gap-2">
-            {/* Twin Reel-to-Reel Spools */}
-            <div
-              className={`h-11 w-11 rounded-full border-2 border-[#6E5632] bg-[#1C1712] flex items-center justify-center ${
-                isPlaying ? "animate-spin" : ""
-              }`}
-              style={{ animationDuration: "5s" }}
-            >
-              <div className="h-3 w-3 rounded-full border border-[#5EEAD4]/60 bg-[#0B110E]" />
-            </div>
-            <div
-              className={`h-11 w-11 rounded-full border-2 border-[#6E5632] bg-[#1C1712] flex items-center justify-center ${
-                isPlaying ? "animate-spin" : ""
-              }`}
-              style={{ animationDuration: "5s" }}
-            >
-              <div className="h-3 w-3 rounded-full border border-[#5EEAD4]/60 bg-[#0B110E]" />
-            </div>
+            {[0, 1].map((spool) => (
+              <div
+                key={spool}
+                className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#6E5632] bg-[#1C1712] ${
+                  isPlaying ? "animate-spin" : ""
+                }`}
+                style={{ animationDuration: "3.2s" }}
+              >
+                <div className="relative h-5 w-5 rounded-full border border-[#5EEAD4]/70 bg-[#0B110E]">
+                  <span className="absolute left-1/2 top-0 h-full w-[1px] -translate-x-1/2 bg-[#5EEAD4]/60" />
+                  <span className="absolute left-0 top-1/2 h-[1px] w-full -translate-y-1/2 bg-[#5EEAD4]/60" />
+                </div>
+              </div>
+            ))}
           </div>
           <div className="mt-2.5 flex items-center justify-between border-t border-[#3A2B1D] pt-2">
             <span className="font-pixel text-[7px] text-[#8A7A60]">AUX-08</span>
-            <span
-              className="h-1.5 w-1.5 transition-all duration-500"
-              style={{
-                backgroundColor: isPlaying
-                  ? "#5EEAD4"
-                  : awakened
-                    ? "#F4C44E"
-                    : "#334155",
-                boxShadow: isPlaying ? "0 0 8px #5EEAD4" : "none",
-              }}
-            />
+            <div className="flex items-center gap-1">
+              <span
+                className="h-1.5 w-1.5 transition-all duration-300"
+                style={{
+                  backgroundColor: isPlaying ? "#F4C44E" : "#334155",
+                  boxShadow: isPlaying ? "0 0 8px #F4C44E" : "none",
+                }}
+              />
+              <span
+                className="h-1.5 w-1.5 transition-all duration-300"
+                style={{
+                  backgroundColor: isPlaying
+                    ? "#5EEAD4"
+                    : awakened
+                      ? "#F4C44E"
+                      : "#334155",
+                  boxShadow: isPlaying ? "0 0 8px #5EEAD4" : "none",
+                }}
+              />
+            </div>
           </div>
-        </div>
-      </div>
-
-      {/* Flickering Brass Oil Sconces (Left & Right) */}
-      <div className="absolute left-[3%] top-[36%] hidden sm:block">
-        <div className="animate-candle relative flex flex-col items-center">
-          <div className="h-20 w-20 rounded-full bg-[#F4C44E]/12 blur-xl" />
-          <div className="-mt-12 h-3 w-2 rounded-t-full bg-[#FFD97D] shadow-[0_0_16px_5px_rgba(244,196,78,0.45)]" />
-          <div className="h-4 w-3 border border-[#8A6826] bg-[#332215]" />
-          <div className="h-2 w-6 bg-[#5E471E]" />
-        </div>
-      </div>
-
-      <div className="absolute right-[3%] top-[36%] hidden sm:block">
-        <div
-          className="animate-candle relative flex flex-col items-center"
-          style={{ animationDelay: "-1.1s" }}
-        >
-          <div className="h-20 w-20 rounded-full bg-[#F4C44E]/12 blur-xl" />
-          <div className="-mt-12 h-3 w-2 rounded-t-full bg-[#FFD97D] shadow-[0_0_16px_5px_rgba(244,196,78,0.45)]" />
-          <div className="h-4 w-3 border border-[#8A6826] bg-[#332215]" />
-          <div className="h-2 w-6 bg-[#5E471E]" />
         </div>
       </div>
 
@@ -291,16 +623,16 @@ export function SecretConservatoryRoom({
         />
       ))}
 
-      {/* Phosphor Musical Sparks That Rise During Playback */}
+      {/* Phosphor Musical Sparks & Geometric Glyphs Rising During Playback */}
       <div
         className={`absolute inset-0 transition-opacity duration-1000 ${
-          isPlaying ? "opacity-85" : "opacity-0"
+          isPlaying ? "opacity-90" : "opacity-0"
         }`}
       >
         {AWAKENED_NOTES.map((n) => (
           <span
             key={n.id}
-            className="absolute font-pixel text-[11px] drop-shadow-[0_0_10px_rgba(94,234,212,0.55)]"
+            className="absolute font-pixel text-[11px] drop-shadow-[0_0_10px_rgba(94,234,212,0.6)]"
             style={{
               left: n.left,
               top: n.top,
@@ -319,7 +651,7 @@ export function SecretConservatoryRoom({
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at 50% 48%, transparent 28%, rgba(4, 5, 6, 0.78) 100%)",
+            "radial-gradient(ellipse at 50% 48%, transparent 30%, rgba(4, 5, 7, 0.76) 100%)",
         }}
       />
     </div>

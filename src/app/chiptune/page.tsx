@@ -71,6 +71,8 @@ export default function ChiptunePrototypePage() {
   const ambienceRef = useRef<DungeonAmbience | null>(null);
   const midiCacheRef = useRef<Map<string, ParsedMidi>>(new Map());
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const roomRef = useRef<HTMLDivElement | null>(null);
+  const smoothEnergyRef = useRef(0);
   const awakenStartedAtRef = useRef<number>(0);
   const phaseRef = useRef<RoomPhase>("dormant");
   phaseRef.current = phase;
@@ -78,11 +80,16 @@ export default function ChiptunePrototypePage() {
 
   // Initialize standalone player + spooky Zelda-dungeon ambience
   useEffect(() => {
-    const player = new ChiptunePlayer(() => {
-      setIsPlaying(player.isPlaying());
-      setDuration(player.getDuration());
-    });
     const ambience = new DungeonAmbience();
+    const player = new ChiptunePlayer(() => {
+      const playing = player.isPlaying();
+      setIsPlaying(playing);
+      setDuration(player.getDuration());
+      if (!playing && phaseRef.current !== "dormant") {
+        ambience.stop();
+        setAmbienceActive(false);
+      }
+    });
     playerRef.current = player;
     ambienceRef.current = ambience;
 
@@ -239,6 +246,19 @@ export default function ChiptunePrototypePage() {
           }
 
           const padX = 24;
+
+          // Feed smoothed live audio energy to the room backdrop (--room-energy, zero React re-renders)
+          if (roomRef.current) {
+            let sum = 0;
+            for (let i = 0; i < PIPE_COUNT; i++) sum += energies[i];
+            const targetEnergy = Math.min(1, (sum / PIPE_COUNT) * 3.2);
+            smoothEnergyRef.current +=
+              (targetEnergy - smoothEnergyRef.current) * 0.14;
+            roomRef.current.style.setProperty(
+              "--room-energy",
+              smoothEnergyRef.current.toFixed(3)
+            );
+          }
           const baseBottom = h - 18;
           const usableW = w - padX * 2;
           const slotW = usableW / PIPE_COUNT;
@@ -371,6 +391,8 @@ export default function ChiptunePrototypePage() {
     if (!score.midiUrl || !playerRef.current) return;
     // Unlock Web Audio synchronously inside the user tap for iOS Safari / mobile
     playerRef.current.unlock();
+    ambienceRef.current?.stop();
+    setAmbienceActive(false);
     setSelectedScore(score);
     setErrorMsg(null);
     setLoadingMidi(true);
@@ -529,6 +551,7 @@ export default function ChiptunePrototypePage() {
       <SecretConservatoryRoom
         awakened={phase !== "dormant"}
         isPlaying={isPlaying || phase === "awakening"}
+        roomRef={roomRef}
       />
 
       {/* Subtle floating exit/restore pill ONLY when in Admire Room mode */}
@@ -537,8 +560,13 @@ export default function ChiptunePrototypePage() {
           <button
             type="button"
             onClick={() => {
-              if (isPlaying) playerRef.current?.pause();
-              else playerRef.current?.play();
+              if (isPlaying) {
+                playerRef.current?.pause();
+                ambienceRef.current?.stop();
+                setAmbienceActive(false);
+              } else {
+                playerRef.current?.play();
+              }
             }}
             className="pixel-btn bg-[#101815]/85 px-3 py-2 font-pixel text-[9px] text-[#5EEAD4] backdrop-blur-sm"
           >
@@ -585,7 +613,7 @@ export default function ChiptunePrototypePage() {
                 </span>
               </div>
               <h1 className="mt-2 font-pixel text-sm sm:text-base text-[#F4C44E] drop-shadow-[0_2px_12px_rgba(94,234,212,0.22)]">
-                THE PHOSPHOR CHAMBER
+                THE SECRET CHAMBER
               </h1>
             </div>
 
@@ -763,8 +791,13 @@ export default function ChiptunePrototypePage() {
                     type="button"
                     disabled={!selectedScore || loadingMidi}
                     onClick={() => {
-                      if (isPlaying) playerRef.current?.pause();
-                      else playerRef.current?.play();
+                      if (isPlaying) {
+                        playerRef.current?.pause();
+                        ambienceRef.current?.stop();
+                        setAmbienceActive(false);
+                      } else {
+                        playerRef.current?.play();
+                      }
                     }}
                     className="pixel-btn bg-[#F4C44E] px-4 py-2 font-pixel text-[10px] text-[#120D0A]"
                   >
@@ -774,7 +807,11 @@ export default function ChiptunePrototypePage() {
                   <button
                     type="button"
                     disabled={!selectedScore}
-                    onClick={() => playerRef.current?.stop()}
+                    onClick={() => {
+                      playerRef.current?.stop();
+                      ambienceRef.current?.stop();
+                      setAmbienceActive(false);
+                    }}
                     className="pixel-btn bg-[#2A1B12] px-3 py-2 font-pixel text-[10px] text-[#F5EBD6]"
                   >
                     ■ STOP

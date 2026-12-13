@@ -833,14 +833,24 @@ export class DungeonAmbience {
   }
 
   /**
-   * Stops the dungeon loop and fires a retro-future 8-bit awakening chime.
+   * Immediately silences the chamber background ambience without a chime.
    */
-  public stopWithAwakenChime(): void {
+  public stop(): void {
     this.running = false;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  /**
+   * Stops the dungeon loop and fires a retro-future 8-bit awakening chime.
+   */
+  public stopWithAwakenChime(): void {
+    this.stop();
 
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
