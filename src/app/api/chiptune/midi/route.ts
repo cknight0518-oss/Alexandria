@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireAuthorizedUser } from "@/lib/auth-guard";
 
 export const runtime = "nodejs";
 
@@ -7,6 +8,9 @@ const MAX_MIDI_BYTES = 512 * 1024; // 512 KB (typical MIDI is 5–50 KB)
 const FETCH_TIMEOUT_MS = 10_000;
 
 export async function GET(req: NextRequest) {
+  const auth = await requireAuthorizedUser(req);
+  if (!auth.ok) return auth.response;
+
   const rawUrl = req.nextUrl.searchParams.get("url")?.trim() ?? "";
 
   if (

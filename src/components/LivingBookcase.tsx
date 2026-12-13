@@ -457,12 +457,14 @@ function BookcaseFloorScene({
   zooming,
   litIds,
   spotlightMode,
+  hideCat = false,
 }: {
   isDeep: boolean;
   offset: { x: number; y: number };
   zooming: boolean;
   litIds: Set<number>;
   spotlightMode: boolean;
+  hideCat?: boolean;
 }) {
   return (
     <div
@@ -698,7 +700,7 @@ function BookcaseFloorScene({
       ))}
 
       {/* Idle blinking 8-bit pixel library cat (Main Floor only) */}
-      {!isDeep && (
+      {!isDeep && !hideCat && (
         <div className="absolute bottom-3 right-5 hidden opacity-90 sm:block">
           <svg
             width="52"
@@ -735,6 +737,7 @@ interface LivingBookcaseProps {
   zoomTrigger: number;
   resultCount: number | null;
   spotlightMode?: boolean;
+  hideCat?: boolean;
 }
 
 export function LivingBookcase({
@@ -743,6 +746,7 @@ export function LivingBookcase({
   zoomTrigger,
   resultCount,
   spotlightMode = false,
+  hideCat = false,
 }: LivingBookcaseProps) {
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [zooming, setZooming] = useState(false);
@@ -892,6 +896,7 @@ export function LivingBookcase({
               zooming={floor === "curated" && zooming}
               litIds={floor === "curated" ? litIds : new Set()}
               spotlightMode={floor === "curated" && spotlightMode}
+              hideCat={hideCat}
             />
           )}
           <div className="absolute inset-x-0 bottom-0 z-20 h-4 border-t-2 border-[#4A758A]/60 bg-[#101924] shadow-[0_8px_22px_rgba(0,0,0,0.92)]" />
