@@ -106,14 +106,20 @@ function DigitizingSconce({
           <span
             className="rf-anim absolute -left-2 top-2 h-1.5 w-1.5 bg-[#5EEAD4]"
             style={{
-              animation: `pixelSparkRise ${isPlaying ? "1.4s" : "2.8s"} steps(6) infinite`,
+              animationName: "pixelSparkRise",
+              animationDuration: isPlaying ? "1.4s" : "2.8s",
+              animationTimingFunction: "steps(6)",
+              animationIterationCount: "infinite",
               animationDelay: delay,
             }}
           />
           <span
             className="rf-anim absolute left-1.5 top-4 h-1 w-1 bg-[#FEF9C3]"
             style={{
-              animation: `pixelSparkRise ${isPlaying ? "1.8s" : "3.2s"} steps(6) infinite`,
+              animationName: "pixelSparkRise",
+              animationDuration: isPlaying ? "1.8s" : "3.2s",
+              animationTimingFunction: "steps(6)",
+              animationIterationCount: "infinite",
               animationDelay: "-0.7s",
             }}
           />
@@ -140,9 +146,10 @@ function DigitizingSconce({
           }`}
           style={{
             imageRendering: "pixelated",
-            animation: awakened
-              ? `pixelFlameFlicker ${isPlaying ? "0.45s" : "1.1s"} steps(2) infinite`
-              : "none",
+            animationName: awakened ? "pixelFlameFlicker" : "none",
+            animationDuration: isPlaying ? "0.45s" : "1.1s",
+            animationTimingFunction: "steps(2)",
+            animationIterationCount: "infinite",
             animationDelay: delay,
             filter: "drop-shadow(0 0 8px rgba(94, 234, 212, 0.85))",
           }}
@@ -617,7 +624,10 @@ export function SecretConservatoryRoom({
             width: `${mote.size}px`,
             height: `${mote.size}px`,
             opacity: mote.opacity,
-            animation: `dustFloat ${mote.duration} linear infinite`,
+            animationName: "dustFloat",
+            animationDuration: mote.duration,
+            animationTimingFunction: "linear",
+            animationIterationCount: "infinite",
             animationDelay: mote.delay,
           }}
         />
@@ -637,7 +647,10 @@ export function SecretConservatoryRoom({
               left: n.left,
               top: n.top,
               color: n.color,
-              animation: `dustFloat ${n.duration} linear infinite`,
+              animationName: "dustFloat",
+              animationDuration: n.duration,
+              animationTimingFunction: "linear",
+              animationIterationCount: "infinite",
               animationDelay: n.delay,
             }}
           >
