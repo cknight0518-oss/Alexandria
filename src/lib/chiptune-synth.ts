@@ -16,8 +16,15 @@ export interface MidiNote {
   track: number;
 }
 
+export interface DrumBeat {
+  time: number; // exact song-time in seconds (converted via the MIDI's own tempo map)
+  stepInBar: number;
+  stepsPerBar: number;
+}
+
 export interface ParsedMidi {
   notes: MidiNote[];
+  drumBeats: DrumBeat[];
   duration: number;
   trackCount: number;
   initialBpm: number;
@@ -95,6 +102,9 @@ export function parseMidi(buffer: ArrayBuffer): ParsedMidi {
     (division & 0x8000) === 0 ? Math.max(1, division) : 480;
 
   const tempoEvents: TempoEvent[] = [{ tick: 0, usPerQuarter: 500_000 }]; // 120 BPM default
+  const timeSigEvents: Array<{ tick: number; numerator: number; denominator: number }> = [
+    { tick: 0, numerator: 4, denominator: 4 },
+  ];
   const rawNotes: RawNoteEvent[] = [];
 
   for (let t = 0; t < trackCount && offset + 8 <= bytes.length; t++) {
@@ -145,6 +155,12 @@ export function parseMidi(buffer: ArrayBuffer): ParsedMidi {
             (bytes[offset] << 16) | (bytes[offset + 1] << 8) | bytes[offset + 2];
           if (us > 0) {
             tempoEvents.push({ tick, usPerQuarter: us });
+          }
+        } else if (metaType === 0x58 && len >= 2 && offset + 2 <= trackEnd) {
+          const num = bytes[offset];
+          const den = 1 << bytes[offset + 1];
+          if (num > 0 && den > 0) {
+            timeSigEvents.push({ tick, numerator: num, denominator: den });
           }
         }
         offset = Math.min(trackEnd, offset + len);
@@ -276,16 +292,79 @@ export function parseMidi(buffer: ArrayBuffer): ParsedMidi {
 
   // Trim leading silence so tracks start promptly
   const firstNoteTime = notes.length > 0 ? notes[0].time : 0;
-  if (firstNoteTime > 0.25) {
-    const shift = firstNoteTime - 0.1;
-    for (const n of notes) n.time -= shift;
-    maxEnd = Math.max(0, maxEnd - shift);
+  const trimShift = firstNoteTime > 0.25 ? firstNoteTime - 0.1 : 0;
+  if (trimShift > 0) {
+    for (const n of notes) n.time -= trimShift;
+    maxEnd = Math.max(0, maxEnd - trimShift);
+  }
+
+  // Build sample-accurate Boss Battle drum grid directly on the MIDI's own tick & tempo map
+  timeSigEvents.sort((a, b) => a.tick - b.tick);
+  const drumBeats: DrumBeat[] = [];
+  if (rawNotes.length > 0) {
+    let minTick = Infinity;
+    let maxTick = 0;
+    for (const rn of rawNotes) {
+      if (rn.tick < minTick) minTick = rn.tick;
+      const endT = rn.tick + rn.durationTicks;
+      if (endT > maxTick) maxTick = endT;
+    }
+
+    // 16th-note resolution in ticks
+    const stepTicks = Math.max(1, ticksPerQuarter / 4);
+    const startTick = Math.floor(minTick / ticksPerQuarter) * ticksPerQuarter;
+
+    let tsIdx = 0;
+    let barStartTick = 0;
+    let stepsPerBar = 16;
+
+    const updateTimeSig = (t: number) => {
+      while (
+        tsIdx + 1 < timeSigEvents.length &&
+        timeSigEvents[tsIdx + 1].tick <= t
+      ) {
+        tsIdx++;
+        barStartTick = timeSigEvents[tsIdx].tick;
+      }
+      const ts = timeSigEvents[tsIdx];
+      // Quarter notes per bar = numerator * (4 / denominator); 4 sixteenth-steps per quarter
+      const quartersPerBar = ts.numerator * (4 / ts.denominator);
+      stepsPerBar = Math.max(4, Math.min(24, Math.round(quartersPerBar * 4)));
+    };
+
+    // Quick pointer to skip drum beats during long silent gaps
+    let noteCursor = 0;
+    for (let t = startTick; t <= maxTick; t += stepTicks) {
+      updateTimeSig(t);
+      const sec = tickToSeconds(t) - trimShift;
+      if (sec < 0) continue;
+
+      while (
+        noteCursor < notes.length &&
+        notes[noteCursor].time + notes[noteCursor].duration < sec - 0.8
+      ) {
+        noteCursor++;
+      }
+      const hasNearbyNote =
+        noteCursor < notes.length && notes[noteCursor].time <= sec + 0.8;
+      if (!hasNearbyNote) continue;
+
+      const stepsSinceBar = Math.round((t - barStartTick) / stepTicks);
+      const stepInBar = ((stepsSinceBar % stepsPerBar) + stepsPerBar) % stepsPerBar;
+
+      drumBeats.push({
+        time: sec,
+        stepInBar,
+        stepsPerBar,
+      });
+    }
   }
 
   const initialBpm = Math.round(60_000_000 / (tempoMap[0]?.usPerQuarter ?? 500_000));
 
   return {
     notes,
+    drumBeats,
     duration: maxEnd,
     trackCount,
     initialBpm,
@@ -322,7 +401,7 @@ export class ChiptunePlayer {
   private songOffsetSec = 0; // position in song-time when play started/paused
   private ctxStartTime = 0; // ctx.currentTime when play started
   private nextNoteIndex = 0;
-  private nextDrumStep = 0;
+  private nextDrumIndex = 0;
   private schedulerTimer: ReturnType<typeof setInterval> | null = null;
   private activeOscs = new Set<AudioScheduledSourceNode>();
 
@@ -406,8 +485,7 @@ export class ChiptunePlayer {
   public setBossMode(next: boolean): void {
     this.bossMode = next;
     if (next && this.midi) {
-      const stepDur = this.getDrumStepDurSec();
-      this.nextDrumStep = Math.ceil(this.getCurrentTime() / stepDur);
+      this.nextDrumIndex = this.findDrumIndex(this.getCurrentTime());
     }
     this.applyFilterForPreset();
     this.onStateChange?.();
@@ -417,9 +495,17 @@ export class ChiptunePlayer {
     return this.bossMode;
   }
 
-  private getDrumStepDurSec(): number {
-    const bpm = Math.max(70, Math.min(180, this.midi?.initialBpm ?? 120));
-    return 60 / bpm / 4; // 16th-note grid in song-time
+  private findDrumIndex(timeSec: number): number {
+    if (!this.midi) return 0;
+    const beats = this.midi.drumBeats;
+    let lo = 0;
+    let hi = beats.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (beats[mid].time < timeSec) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
   }
 
   /**
@@ -519,7 +605,7 @@ export class ChiptunePlayer {
     this.playing = true;
     this.ctxStartTime = ctx.currentTime;
     this.nextNoteIndex = this.findNoteIndex(this.songOffsetSec);
-    this.nextDrumStep = Math.ceil(this.songOffsetSec / this.getDrumStepDurSec());
+    this.nextDrumIndex = this.findDrumIndex(this.songOffsetSec);
 
     this.scheduleBatch();
     this.schedulerTimer = setInterval(() => this.scheduleBatch(), 40);
@@ -561,7 +647,7 @@ export class ChiptunePlayer {
     }
     this.songOffsetSec = clamped;
     this.nextNoteIndex = this.findNoteIndex(clamped);
-    this.nextDrumStep = Math.ceil(clamped / this.getDrumStepDurSec());
+    this.nextDrumIndex = this.findDrumIndex(clamped);
     this.recentNotes = [];
     this.onStateChange?.();
   }
@@ -622,17 +708,23 @@ export class ChiptunePlayer {
       this.triggerNote(note, startAtWall, durWall, (deltaSong / this.tempoRate) * 1000);
     }
 
-    // Driving 8-bit NES Boss Battle drumline synced to the MIDI's BPM
-    if (this.bossMode) {
-      const stepDur = this.getDrumStepDurSec();
-      while (this.nextDrumStep * stepDur <= horizonSongTime) {
-        const stepSongTime = this.nextDrumStep * stepDur;
-        const stepIdx = this.nextDrumStep % 16;
-        this.nextDrumStep++;
-        if (stepSongTime < currentSongTime - 0.05) continue;
-        const deltaSong = Math.max(0, stepSongTime - currentSongTime);
+    // Driving 8-bit NES Boss Battle drumline locked to the MIDI's own tick & tempo map
+    if (this.bossMode && this.midi.drumBeats.length > 0) {
+      const beats = this.midi.drumBeats;
+      while (
+        this.nextDrumIndex < beats.length &&
+        beats[this.nextDrumIndex].time <= horizonSongTime
+      ) {
+        const beat = beats[this.nextDrumIndex++];
+        if (beat.time < currentSongTime - 0.04) continue;
+        const deltaSong = Math.max(0, beat.time - currentSongTime);
         const startAtWall = nowWall + deltaSong / this.tempoRate;
-        this.triggerBossDrum(stepIdx, startAtWall, (deltaSong / this.tempoRate) * 1000);
+        this.triggerBossDrum(
+          beat.stepInBar,
+          beat.stepsPerBar,
+          startAtWall,
+          (deltaSong / this.tempoRate) * 1000
+        );
       }
     }
 
@@ -650,7 +742,7 @@ export class ChiptunePlayer {
         this.songOffsetSec = 0;
         this.ctxStartTime = nowWall;
         this.nextNoteIndex = 0;
-        this.nextDrumStep = 0;
+        this.nextDrumIndex = 0;
       } else {
         this.stop();
       }
@@ -658,14 +750,43 @@ export class ChiptunePlayer {
   }
 
   /**
-   * Synthesizes a classic Castlevania / Mega Man 8-bit NES drum hit (kick, snare, hi-hat).
+   * Synthesizes a classic Castlevania / Mega Man 8-bit NES drum hit matched to
+   * the score's actual time signature (4/4, 3/4 waltz, 6/8, 2/4).
    */
-  private triggerBossDrum(step16: number, startAt: number, delayMs: number): void {
+  private triggerBossDrum(
+    stepInBar: number,
+    stepsPerBar: number,
+    startAt: number,
+    delayMs: number
+  ): void {
     if (!this.ctx || !this.filterNode) return;
 
-    const isKick = step16 === 0 || step16 === 6 || step16 === 8 || step16 === 14;
-    const isSnare = step16 === 4 || step16 === 12;
-    const isHat = step16 % 2 === 0 || step16 === 15;
+    let isKick = false;
+    let isSnare = false;
+    let isHat = stepInBar % 2 === 0;
+
+    if (stepsPerBar === 12) {
+      // 3/4 Waltz or 6/8 Compound meter (beats 1, 2, 3)
+      isKick = stepInBar === 0;
+      isSnare = stepInBar === 4 || stepInBar === 8;
+      isHat = stepInBar % 2 === 0;
+    } else if (stepsPerBar === 8) {
+      // 2/4 March
+      isKick = stepInBar === 0;
+      isSnare = stepInBar === 4;
+    } else {
+      // Standard 4/4 (16 steps) or general meter
+      const halfBar = Math.floor(stepsPerBar / 2);
+      const quarterBar = Math.max(2, Math.floor(stepsPerBar / 4));
+      isKick =
+        stepInBar === 0 ||
+        stepInBar === halfBar ||
+        (stepsPerBar >= 16 && stepInBar === halfBar + 2);
+      isSnare =
+        stepInBar === quarterBar ||
+        stepInBar === Math.min(stepsPerBar - 1, quarterBar * 3);
+      isHat = stepInBar % 2 === 0 || stepInBar === stepsPerBar - 1;
+    }
 
     if (isKick) {
       const osc = this.ctx.createOscillator();
@@ -737,7 +858,10 @@ export class ChiptunePlayer {
       hp.type = "highpass";
       hp.frequency.value = 5400;
       const env = this.ctx.createGain();
-      env.gain.setValueAtTime(step16 === 15 ? 0.11 : 0.075, startAt);
+      env.gain.setValueAtTime(
+        stepInBar === stepsPerBar - 1 ? 0.11 : 0.075,
+        startAt
+      );
       env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.032);
       hat.connect(hp);
       hp.connect(env);
