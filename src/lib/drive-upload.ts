@@ -37,7 +37,8 @@ export async function uploadFileToDrive(params: {
   const { accessToken, folderId, filename, mimeType, buffer } = params;
 
   const escapedName = escapeDriveQueryLiteral(filename);
-  const query = `name = '${escapedName}' and '${folderId}' in parents and trashed = false`;
+  const escapedFolderId = escapeDriveQueryLiteral(folderId);
+  const query = `name = '${escapedName}' and '${escapedFolderId}' in parents and trashed = false`;
   const searchParams = new URLSearchParams({
     q: query,
     spaces: "drive",

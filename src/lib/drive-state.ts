@@ -131,7 +131,8 @@ export async function findOrCreateSubfolder(
   subfolderName: string
 ): Promise<{ id: string; name: string }> {
   const escapedName = escapeDriveQueryLiteral(subfolderName);
-  const query = `name = '${escapedName}' and '${parentFolderId}' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
+  const escapedParentId = escapeDriveQueryLiteral(parentFolderId);
+  const query = `name = '${escapedName}' and '${escapedParentId}' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
   const params = new URLSearchParams({
     q: query,
     spaces: "drive",
@@ -308,7 +309,8 @@ export async function findOrCreateStateFile(
   accessToken: string,
   folderId: string
 ): Promise<{ fileId: string; created: boolean; modifiedTime?: string }> {
-  const query = `name = '${STATE_FILE_NAME}' and '${folderId}' in parents and trashed = false`;
+  const escapedFolderId = escapeDriveQueryLiteral(folderId);
+  const query = `name = '${STATE_FILE_NAME}' and '${escapedFolderId}' in parents and trashed = false`;
   const params = new URLSearchParams({
     q: query,
     spaces: "drive",
@@ -416,7 +418,8 @@ async function findExistingStateFileInFolder(
   accessToken: string,
   folderId: string
 ): Promise<{ fileId: string; modifiedTime?: string } | null> {
-  const query = `name = '${STATE_FILE_NAME}' and '${folderId}' in parents and trashed = false`;
+  const escapedFolderId = escapeDriveQueryLiteral(folderId);
+  const query = `name = '${STATE_FILE_NAME}' and '${escapedFolderId}' in parents and trashed = false`;
   const params = new URLSearchParams({
     q: query,
     spaces: "drive",

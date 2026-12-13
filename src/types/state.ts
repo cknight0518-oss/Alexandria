@@ -102,12 +102,37 @@ export const DEFAULT_LIBRARY_STATE: LibraryState = {
   exhibits: {},
 };
 
+const DRIVE_FOLDER_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+const SafeHttpUrlSchema = z
+  .string()
+  .url()
+  .max(1000)
+  .refine(isSafeHttpUrl, { message: "URL must use http or https" });
+
+const OptionalDriveFolderIdSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => v === "" || DRIVE_FOLDER_ID_REGEX.test(v), {
+    message: "Invalid Google Drive folder ID",
+  });
+
 const SavedMediaSnapshotSchema = z.object({
   id: z.string().min(1).max(200),
   title: z.string().min(1).max(300),
   creator: z.string().min(1).max(200),
-  thumbUrl: z.string().url().max(1000).optional(),
-  sourceUrl: z.string().url().max(1000).optional(),
+  thumbUrl: SafeHttpUrlSchema.optional(),
+  sourceUrl: SafeHttpUrlSchema.optional(),
   savedAt: z.string().min(1).max(64).optional(),
 });
 
@@ -126,7 +151,7 @@ export const PatchStateSchema = z.object({
     )
     .optional(),
   senderWhitelisted: z.boolean().optional(),
-  driveFolderId: z.string().trim().max(200).optional(),
+  driveFolderId: OptionalDriveFolderIdSchema.optional(),
   driveFolderName: z.string().trim().max(255).optional(),
   tastes: z
     .object({
@@ -177,7 +202,7 @@ export const PatchStateSchema = z.object({
   wingFolderAction: z
     .object({
       wing: z.enum(["books", "audiobooks", "audio", "sheetMusic", "art"]),
-      folderId: z.string().trim().max(200),
+      folderId: OptionalDriveFolderIdSchema,
       folderName: z.string().trim().max(255),
     })
     .optional(),
@@ -222,11 +247,17 @@ function normalizeSnapshots(raw: unknown): SavedMediaSnapshot[] {
           ? obj.savedAt
           : new Date().toISOString(),
     };
-    if (typeof obj.thumbUrl === "string" && obj.thumbUrl.trim()) {
-      snapshot.thumbUrl = obj.thumbUrl.trim();
+    if (typeof obj.thumbUrl === "string") {
+      const trimmedThumb = obj.thumbUrl.trim();
+      if (trimmedThumb && isSafeHttpUrl(trimmedThumb)) {
+        snapshot.thumbUrl = trimmedThumb;
+      }
     }
-    if (typeof obj.sourceUrl === "string" && obj.sourceUrl.trim()) {
-      snapshot.sourceUrl = obj.sourceUrl.trim();
+    if (typeof obj.sourceUrl === "string") {
+      const trimmedSource = obj.sourceUrl.trim();
+      if (trimmedSource && isSafeHttpUrl(trimmedSource)) {
+        snapshot.sourceUrl = trimmedSource;
+      }
     }
     out.push(snapshot);
   }

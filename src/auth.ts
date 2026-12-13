@@ -24,6 +24,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
+    async signIn({ user, profile }) {
+      const email = profile?.email ?? user.email;
+      const emailVerified =
+        profile && "email_verified" in profile
+          ? profile.email_verified !== false
+          : true;
+
+      if (!emailVerified || !isEmailAllowed(email)) {
+        return "/?authError=AccessDenied";
+      }
+      return true;
+    },
+
     async jwt({ token, account }) {
       // Initial sign-in: persist Google OAuth tokens into the encrypted JWT.
       if (account) {

@@ -45,6 +45,15 @@ import type { ArtTastes, MusicTastes, UserTastes } from "@/types/state";
 
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
+  const [authDenied, setAuthDenied] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("authError") === "AccessDenied") {
+      setAuthDenied(true);
+    }
+  }, []);
+
   const {
     books,
     librivoxMatches,
@@ -65,6 +74,7 @@ function AlexandriaShell() {
         sessionStatus={sessionStatus}
         isAuthenticated={isAuthenticated}
         isAllowed={isAllowed}
+        authDenied={authDenied}
         hasRefreshError={hasRefreshError}
         userEmail={session?.user?.email}
         books={books}
@@ -81,6 +91,7 @@ interface WorkspaceProps {
   sessionStatus: "loading" | "authenticated" | "unauthenticated";
   isAuthenticated: boolean;
   isAllowed: boolean;
+  authDenied: boolean;
   hasRefreshError: boolean;
   userEmail?: string | null;
   books: CatalogBook[];
@@ -94,6 +105,7 @@ function AlexandriaWorkspace({
   sessionStatus,
   isAuthenticated,
   isAllowed,
+  authDenied,
   hasRefreshError,
   userEmail,
   books,
@@ -546,7 +558,7 @@ function AlexandriaWorkspace({
           </div>
         ) : !isAuthenticated ? (
           <AuthGateCard
-            mode="unauthenticated"
+            mode={authDenied ? "forbidden" : "unauthenticated"}
             catalogCount={books.length}
           />
         ) : !isAllowed ? (

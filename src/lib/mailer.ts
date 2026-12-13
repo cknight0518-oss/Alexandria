@@ -64,7 +64,9 @@ export async function sendEpubsToKindle(params: {
       })),
     });
   } catch (err) {
-    const detail = err instanceof Error ? err.message : "Unknown SMTP error";
-    throw new MailDeliveryError(`Kindle email delivery failed: ${detail}`);
+    console.error("[mailer] SMTP sendMail failed:", err);
+    throw new MailDeliveryError(
+      "Kindle email delivery failed. Please verify your Kindle address and try again."
+    );
   }
 }

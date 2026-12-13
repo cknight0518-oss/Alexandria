@@ -23,21 +23,42 @@ export function AuthGateCard({
           THE ARCHIVE GATES ARE SEALED
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-[#B8A88A]">
-          Signed in as{" "}
-          <span className="text-[#F5EBD6]">{userEmail ?? "unknown"}</span>, which
-          is not on the Alexandria invite list.
+          {userEmail ? (
+            <>
+              Signed in as <span className="text-[#F5EBD6]">{userEmail}</span>,
+              which is not on the Alexandria invite list.
+            </>
+          ) : (
+            "That Google account is not on the Alexandria invite list."
+          )}
         </p>
         <p className="mt-2 text-xs text-[#B8A88A]/80">
           Ask the library keeper to add your Gmail address to{" "}
           <code className="text-[#F4C44E]">ALLOWED_EMAILS</code>.
         </p>
-        <button
-          type="button"
-          onClick={() => void signOut({ callbackUrl: "/" })}
-          className="pixel-btn mt-6 w-full bg-[#9E2A2B] px-4 py-3 font-pixel text-[10px] text-[#F5EBD6]"
-        >
-          SIGN OUT &amp; SWITCH ACCOUNT
-        </button>
+        {userEmail ? (
+          <button
+            type="button"
+            onClick={() => void signOut({ callbackUrl: "/" })}
+            className="pixel-btn mt-6 w-full bg-[#9E2A2B] px-4 py-3 font-pixel text-[10px] text-[#F5EBD6]"
+          >
+            SIGN OUT &amp; SWITCH ACCOUNT
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() =>
+              void signIn(
+                "google",
+                { callbackUrl: "/" },
+                { prompt: "select_account consent" }
+              )
+            }
+            className="pixel-btn mt-6 w-full bg-[#9E2A2B] px-4 py-3 font-pixel text-[10px] text-[#F5EBD6]"
+          >
+            TRY ANOTHER GOOGLE ACCOUNT
+          </button>
+        )}
       </section>
     );
   }
