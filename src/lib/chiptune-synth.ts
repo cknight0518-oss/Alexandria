@@ -316,11 +316,13 @@ export class ChiptunePlayer {
   private volume = 0.65;
   private tempoRate = 1.0;
   private loop = false;
+  private bossMode = false;
 
   private playing = false;
   private songOffsetSec = 0; // position in song-time when play started/paused
   private ctxStartTime = 0; // ctx.currentTime when play started
   private nextNoteIndex = 0;
+  private nextDrumStep = 0;
   private schedulerTimer: ReturnType<typeof setInterval> | null = null;
   private activeOscs = new Set<AudioScheduledSourceNode>();
 
@@ -384,6 +386,10 @@ export class ChiptunePlayer {
 
   private applyFilterForPreset(): void {
     if (!this.filterNode || !this.ctx) return;
+    if (this.bossMode) {
+      this.filterNode.frequency.setTargetAtTime(5800, this.ctx.currentTime, 0.03);
+      return;
+    }
     const freqMap: Record<ChipPreset, number> = {
       nes: 4200,
       gameboy: 2300,
@@ -395,6 +401,45 @@ export class ChiptunePlayer {
       this.ctx.currentTime,
       0.03
     );
+  }
+
+  public setBossMode(next: boolean): void {
+    this.bossMode = next;
+    if (next && this.midi) {
+      const stepDur = this.getDrumStepDurSec();
+      this.nextDrumStep = Math.ceil(this.getCurrentTime() / stepDur);
+    }
+    this.applyFilterForPreset();
+    this.onStateChange?.();
+  }
+
+  public isBossMode(): boolean {
+    return this.bossMode;
+  }
+
+  private getDrumStepDurSec(): number {
+    const bpm = Math.max(70, Math.min(180, this.midi?.initialBpm ?? 120));
+    return 60 / bpm / 4; // 16th-note grid in song-time
+  }
+
+  /**
+   * Returns all MIDI notes overlapping [startSec, endSec] in song-time.
+   * Used by the Falling-Notes (Synthesia) renderer at 60fps.
+   */
+  public getNotesInWindow(startSec: number, endSec: number): MidiNote[] {
+    if (!this.midi || this.midi.notes.length === 0) return [];
+    const notes = this.midi.notes;
+    // Start slightly earlier to include held notes that began before startSec
+    const idx = this.findNoteIndex(Math.max(0, startSec - 4));
+    const result: MidiNote[] = [];
+    for (let i = idx; i < notes.length; i++) {
+      const n = notes[i];
+      if (n.time > endSec) break;
+      if (n.time + n.duration >= startSec) {
+        result.push(n);
+      }
+    }
+    return result;
   }
 
   public load(parsed: ParsedMidi): void {
@@ -474,6 +519,7 @@ export class ChiptunePlayer {
     this.playing = true;
     this.ctxStartTime = ctx.currentTime;
     this.nextNoteIndex = this.findNoteIndex(this.songOffsetSec);
+    this.nextDrumStep = Math.ceil(this.songOffsetSec / this.getDrumStepDurSec());
 
     this.scheduleBatch();
     this.schedulerTimer = setInterval(() => this.scheduleBatch(), 40);
@@ -515,6 +561,7 @@ export class ChiptunePlayer {
     }
     this.songOffsetSec = clamped;
     this.nextNoteIndex = this.findNoteIndex(clamped);
+    this.nextDrumStep = Math.ceil(clamped / this.getDrumStepDurSec());
     this.recentNotes = [];
     this.onStateChange?.();
   }
@@ -575,6 +622,20 @@ export class ChiptunePlayer {
       this.triggerNote(note, startAtWall, durWall, (deltaSong / this.tempoRate) * 1000);
     }
 
+    // Driving 8-bit NES Boss Battle drumline synced to the MIDI's BPM
+    if (this.bossMode) {
+      const stepDur = this.getDrumStepDurSec();
+      while (this.nextDrumStep * stepDur <= horizonSongTime) {
+        const stepSongTime = this.nextDrumStep * stepDur;
+        const stepIdx = this.nextDrumStep % 16;
+        this.nextDrumStep++;
+        if (stepSongTime < currentSongTime - 0.05) continue;
+        const deltaSong = Math.max(0, stepSongTime - currentSongTime);
+        const startAtWall = nowWall + deltaSong / this.tempoRate;
+        this.triggerBossDrum(stepIdx, startAtWall, (deltaSong / this.tempoRate) * 1000);
+      }
+    }
+
     // Prune old visualizer notes
     const nowPerf = performance.now();
     if (this.recentNotes.length > 160) {
@@ -589,9 +650,102 @@ export class ChiptunePlayer {
         this.songOffsetSec = 0;
         this.ctxStartTime = nowWall;
         this.nextNoteIndex = 0;
+        this.nextDrumStep = 0;
       } else {
         this.stop();
       }
+    }
+  }
+
+  /**
+   * Synthesizes a classic Castlevania / Mega Man 8-bit NES drum hit (kick, snare, hi-hat).
+   */
+  private triggerBossDrum(step16: number, startAt: number, delayMs: number): void {
+    if (!this.ctx || !this.filterNode) return;
+
+    const isKick = step16 === 0 || step16 === 6 || step16 === 8 || step16 === 14;
+    const isSnare = step16 === 4 || step16 === 12;
+    const isHat = step16 % 2 === 0 || step16 === 15;
+
+    if (isKick) {
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(165, startAt);
+      osc.frequency.exponentialRampToValueAtTime(42, startAt + 0.11);
+      env.gain.setValueAtTime(0.36, startAt);
+      env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.13);
+      osc.connect(env);
+      env.connect(this.filterNode);
+      osc.start(startAt);
+      osc.stop(startAt + 0.14);
+      this.activeOscs.add(osc);
+      osc.onended = () => this.activeOscs.delete(osc);
+
+      this.recentNotes.push({
+        midi: 36,
+        voice: "perc",
+        velocity: 1,
+        startedAt: performance.now() + delayMs,
+        durationMs: 140,
+      });
+    }
+
+    if (isSnare && this.noiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 1800;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.24, startAt);
+      env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.11);
+      noise.connect(bp);
+      bp.connect(env);
+      env.connect(this.filterNode);
+      noise.start(startAt);
+      noise.stop(startAt + 0.12);
+      this.activeOscs.add(noise);
+      noise.onended = () => this.activeOscs.delete(noise);
+
+      // Snare body snap
+      const body = this.ctx.createOscillator();
+      const bEnv = this.ctx.createGain();
+      body.type = "square";
+      body.frequency.setValueAtTime(220, startAt);
+      body.frequency.exponentialRampToValueAtTime(110, startAt + 0.06);
+      bEnv.gain.setValueAtTime(0.11, startAt);
+      bEnv.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.07);
+      body.connect(bEnv);
+      bEnv.connect(this.filterNode);
+      body.start(startAt);
+      body.stop(startAt + 0.08);
+      this.activeOscs.add(body);
+      body.onended = () => this.activeOscs.delete(body);
+
+      this.recentNotes.push({
+        midi: 60,
+        voice: "perc",
+        velocity: 0.95,
+        startedAt: performance.now() + delayMs,
+        durationMs: 120,
+      });
+    } else if (isHat && this.noiseBuffer) {
+      const hat = this.ctx.createBufferSource();
+      hat.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 5400;
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(step16 === 15 ? 0.11 : 0.075, startAt);
+      env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.032);
+      hat.connect(hp);
+      hp.connect(env);
+      env.connect(this.filterNode);
+      hat.start(startAt);
+      hat.stop(startAt + 0.04);
+      this.activeOscs.add(hat);
+      hat.onended = () => this.activeOscs.delete(hat);
     }
   }
 
@@ -652,7 +806,13 @@ export class ChiptunePlayer {
     let attack = 0.008;
     let decayFactor = 1.0;
 
-    if (this.preset === "nes") {
+    if (this.bossMode) {
+      // Fierce Castlevania / Mega Man overdrive edge
+      wave = isBass ? "sawtooth" : "square";
+      baseGain = isBass ? 0.19 : isLead ? 0.145 : 0.11;
+      attack = 0.003;
+      decayFactor = 0.92;
+    } else if (this.preset === "nes") {
       wave = isBass ? "triangle" : "square";
       baseGain = isBass ? 0.24 : isLead ? 0.12 : 0.095;
       attack = 0.006;

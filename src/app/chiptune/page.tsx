@@ -10,9 +10,22 @@ import {
   type ParsedMidi,
 } from "@/lib/chiptune-synth";
 import type { MutopiaCatalog, MutopiaScore } from "@/types/music";
-import { SecretConservatoryRoom } from "./SecretConservatoryRoom";
+import {
+  BOSS_PALETTE,
+  CONSOLE_THEMES,
+  SecretConservatoryRoom,
+  type ConsoleThemeId,
+} from "./SecretConservatoryRoom";
 
 type RoomPhase = "dormant" | "awakening" | "awake";
+type VisualizerMode = "bars" | "falling";
+
+const CONSOLE_THEME_LIST: ConsoleThemeId[] = [
+  "phosphor",
+  "gameboy",
+  "virtualboy",
+  "outrun",
+];
 
 const PRESETS: Array<{ id: ChipPreset; label: string; desc: string }> = [
   { id: "nes", label: "NES", desc: "Crisp pulse + triangle bass" },
@@ -66,6 +79,10 @@ export default function ChiptunePrototypePage() {
   const [tempoRate, setTempoRate] = useState(1.0);
   const [volume, setVolume] = useState(0.65);
   const [loop, setLoop] = useState(false);
+  const [bossMode, setBossMode] = useState(false);
+  const [themeId, setThemeId] = useState<ConsoleThemeId>("phosphor");
+  const [vizMode, setVizMode] = useState<VisualizerMode>("bars");
+  const preBossTempoRef = useRef(1.0);
 
   const playerRef = useRef<ChiptunePlayer | null>(null);
   const ambienceRef = useRef<DungeonAmbience | null>(null);
@@ -145,7 +162,13 @@ export default function ChiptunePrototypePage() {
     };
   }, []);
 
-  // Animation loop: antique brass pipe organ -> digitizing scanline -> live phosphor sound bars
+  const activePalette = bossMode ? BOSS_PALETTE : CONSOLE_THEMES[themeId];
+  const paletteRef = useRef(activePalette);
+  paletteRef.current = activePalette;
+  const vizModeRef = useRef<VisualizerMode>(vizMode);
+  vizModeRef.current = vizMode;
+
+  // Animation loop: antique brass pipe organ -> digitizing scanline -> live phosphor bars OR falling notes
   useEffect(() => {
     let rafId = 0;
 
@@ -159,8 +182,10 @@ export default function ChiptunePrototypePage() {
 
     const render = () => {
       const player = playerRef.current;
+      const pal = paletteRef.current;
+      const songTime = player ? player.getCurrentTime() : 0;
       if (player) {
-        setCurrentTime(player.getCurrentTime());
+        setCurrentTime(songTime);
       }
 
       const canvas = canvasRef.current;
@@ -171,45 +196,45 @@ export default function ChiptunePrototypePage() {
           const h = canvas.height;
           const now = performance.now();
 
-          // Deep stone/obsidian alcove interior
           ctx.fillStyle = "#080A0B";
           ctx.fillRect(0, 0, w, h);
 
-          // Awakening scanline progress (0 = bottom, 1 = fully digitized to top)
           const awakenElapsed =
             phase === "dormant" ? 0 : now - awakenStartedAtRef.current;
           const digitizeProgress =
-            phase === "dormant"
-              ? 0
-              : Math.min(1, awakenElapsed / 1150);
+            phase === "dormant" ? 0 : Math.min(1, awakenElapsed / 1150);
           const scanY = h - digitizeProgress * (h + 24);
 
-          // Phosphor reticle grid revealed below the digitizing scanline
           if (digitizeProgress > 0) {
-            ctx.fillStyle = `rgba(94, 234, 212, ${(0.09 * digitizeProgress).toFixed(3)})`;
+            ctx.fillStyle = `rgba(${pal.primaryRgb}, ${(0.1 * digitizeProgress).toFixed(3)})`;
             for (let x = 0; x < w; x += 24) {
               ctx.fillRect(x, Math.max(0, scanY), 1, h - Math.max(0, scanY));
             }
-            for (let y = Math.max(0, Math.floor(scanY / 18) * 18); y < h; y += 18) {
+            for (
+              let y = Math.max(0, Math.floor(scanY / 18) * 18);
+              y < h;
+              y += 18
+            ) {
               ctx.fillRect(0, y, w, 1);
             }
           }
 
-          // Compute live audio energy per organ pipe
           const energies = new Float32Array(PIPE_COUNT);
-          const barColors: string[] = new Array(PIPE_COUNT).fill("#5EEAD4");
+          const barColors: string[] = new Array(PIPE_COUNT).fill(pal.primary);
 
           if (phase !== "dormant") {
-            // Brief surge wave right behind the digitizing scanline
             if (awakenElapsed < 1400) {
               const p = awakenElapsed / 1400;
               for (let i = 0; i < PIPE_COUNT; i++) {
-                const d = Math.abs(i - (PIPE_COUNT - 1) / 2) / (PIPE_COUNT / 2);
-                const wave = Math.sin(Math.max(0, p * 1.45 - d * 0.4) * Math.PI);
+                const d =
+                  Math.abs(i - (PIPE_COUNT - 1) / 2) / (PIPE_COUNT / 2);
+                const wave = Math.sin(
+                  Math.max(0, p * 1.45 - d * 0.4) * Math.PI
+                );
                 const surge = Math.max(0, wave) * (1 - p * 0.4) * 0.78;
                 if (surge > energies[i]) {
                   energies[i] = surge;
-                  barColors[i] = i % 2 === 0 ? "#5EEAD4" : "#F4C44E";
+                  barColors[i] = i % 2 === 0 ? pal.primary : pal.secondary;
                 }
               }
             }
@@ -234,12 +259,12 @@ export default function ChiptunePrototypePage() {
                   energies[band] = energy;
                   barColors[band] =
                     n.voice === "bass"
-                      ? "#5EEAD4"
+                      ? pal.primary
                       : n.voice === "lead"
-                        ? "#F4C44E"
+                        ? pal.secondary
                         : n.voice === "perc"
-                          ? "#F87171"
-                          : "#6EE7B7";
+                          ? pal.peak
+                          : pal.tertiary;
                 }
               }
             }
@@ -247,7 +272,6 @@ export default function ChiptunePrototypePage() {
 
           const padX = 24;
 
-          // Feed smoothed live audio energy to the room backdrop (--room-energy, zero React re-renders)
           if (roomRef.current) {
             let sum = 0;
             for (let i = 0; i < PIPE_COUNT; i++) sum += energies[i];
@@ -259,6 +283,7 @@ export default function ChiptunePrototypePage() {
               smoothEnergyRef.current.toFixed(3)
             );
           }
+
           const baseBottom = h - 18;
           const usableW = w - padX * 2;
           const slotW = usableW / PIPE_COUNT;
@@ -266,98 +291,168 @@ export default function ChiptunePrototypePage() {
           const segH = 7;
           const segGap = 3;
 
-          for (let i = 0; i < PIPE_COUNT; i++) {
-            const x = Math.round(padX + i * slotW + (slotW - pipeW) / 2);
-            const fullPipeH = Math.round(pipeMaxFrac[i] * (baseBottom - 10));
-            const pipeTop = baseBottom - fullPipeH;
+          const showFallingNotes =
+            phase === "awake" &&
+            digitizeProgress >= 1 &&
+            vizModeRef.current === "falling" &&
+            player !== null;
 
-            // 1) Draw antique brass portion ABOVE the digitizing scanline
-            if (scanY > pipeTop) {
-              const brassBottom = Math.min(baseBottom, Math.ceil(scanY));
-              const brassH = Math.max(0, brassBottom - pipeTop);
+          if (showFallingNotes && player) {
+            // ---- MODE B: FALLING PIXEL NOTES (Synthesia on the 24 Organ Lanes) ----
+            const lookaheadSec = 2.1;
+            const keyTop = baseBottom - 10;
+            const pxPerSec = (keyTop - 8) / lookaheadSec;
 
-              if (brassH > 0) {
-                // Dark bronze body + aged brass metallic highlight strip
-                ctx.fillStyle = i % 2 === 0 ? "#4D3B21" : "#40311B";
-                ctx.fillRect(x, pipeTop, pipeW, brassH);
-
-                // Left metallic sheen
-                ctx.fillStyle = i % 2 === 0 ? "#7D6238" : "#6B532E";
-                ctx.fillRect(x + 2, pipeTop, Math.max(2, Math.floor(pipeW * 0.28)), brassH);
-
-                // Right deep shadow
-                ctx.fillStyle = "#22180D";
-                ctx.fillRect(x + pipeW - 3, pipeTop, 3, brassH);
-
-                // Beveled pipe crown rim
-                ctx.fillStyle = "#9C7C46";
-                ctx.fillRect(x - 1, pipeTop, pipeW + 2, 3);
-
-                // Acoustic pipe mouth near the bottom (faint mysterious phosphor pulse while dormant)
-                const mouthY = baseBottom - 36;
-                if (mouthY > pipeTop + 8 && mouthY < brassBottom - 4) {
-                  const breath =
-                    0.18 + 0.16 * Math.sin(now * 0.0022 + i * 0.45);
-                  ctx.fillStyle = "#120D08";
-                  ctx.fillRect(x + 2, mouthY, pipeW - 4, 8);
-                  ctx.fillStyle = `rgba(94, 234, 212, ${breath.toFixed(3)})`;
-                  ctx.fillRect(x + 3, mouthY + 2, pipeW - 6, 3);
-                }
-              }
+            ctx.fillStyle = `rgba(${pal.primaryRgb}, 0.06)`;
+            for (let i = 0; i < PIPE_COUNT; i++) {
+              const x = Math.round(padX + i * slotW + (slotW - pipeW) / 2);
+              ctx.fillRect(x, 8, pipeW, keyTop - 8);
             }
 
-            // 2) Draw digitized phosphor pixel equalizer portion BELOW the scanline
-            if (digitizeProgress > 0 && scanY < baseBottom) {
-              const digiTop = Math.max(pipeTop, Math.floor(scanY));
+            const activeKey = new Uint8Array(PIPE_COUNT);
+            const upcoming = player.getNotesInWindow(
+              songTime,
+              songTime + lookaheadSec
+            );
 
-              // Ghostly pixelated outline of the original organ pipe column
-              ctx.fillStyle = "rgba(94, 234, 212, 0.07)";
-              for (
-                let y = baseBottom - segH;
-                y >= digiTop;
-                y -= segH + segGap
-              ) {
-                ctx.fillRect(x, y, pipeW, segH);
+            for (const n of upcoming) {
+              if (n.channel === 9) continue;
+              const lane = Math.max(
+                0,
+                Math.min(
+                  PIPE_COUNT - 1,
+                  Math.floor(((n.midi - 32) / 68) * PIPE_COUNT)
+                )
+              );
+              const x = Math.round(padX + lane * slotW + (slotW - pipeW) / 2);
+              const noteBottomY = keyTop - (n.time - songTime) * pxPerSec;
+              const noteTopY =
+                keyTop - (n.time + n.duration - songTime) * pxPerSec;
+
+              const drawTop = Math.max(6, Math.round(noteTopY));
+              const drawBottom = Math.min(keyTop, Math.round(noteBottomY));
+              const drawH = Math.max(5, drawBottom - drawTop);
+
+              if (drawBottom <= 6 || drawTop >= keyTop) continue;
+
+              const isStriking =
+                n.time <= songTime && n.time + n.duration >= songTime;
+              if (isStriking) activeKey[lane] = 1;
+
+              const color =
+                n.midi < 54
+                  ? pal.primary
+                  : n.midi >= 64
+                    ? pal.secondary
+                    : pal.tertiary;
+
+              ctx.fillStyle = isStriking ? pal.peak : color;
+              ctx.fillRect(x, drawTop, pipeW, drawH);
+
+              ctx.fillStyle = "rgba(255,255,255,0.28)";
+              ctx.fillRect(x + 2, drawTop + 1, Math.max(2, pipeW - 5), 2);
+            }
+
+            // 24 Glowing Organ Keys at the base windchest
+            for (let i = 0; i < PIPE_COUNT; i++) {
+              const x = Math.round(padX + i * slotW + (slotW - pipeW) / 2);
+              const hit = activeKey[i] === 1;
+              ctx.fillStyle = hit
+                ? pal.peak
+                : `rgba(${pal.primaryRgb}, 0.25)`;
+              ctx.fillRect(x, keyTop + 1, pipeW, 10);
+              if (hit) {
+                ctx.fillStyle = `rgba(${pal.secondaryRgb}, 0.45)`;
+                ctx.fillRect(x - 2, keyTop - 4, pipeW + 4, 5);
+              }
+            }
+          } else {
+            // ---- MODE A: ANTIQUE BRASS ORGAN -> DIGITIZED EQUALIZER BARS ----
+            for (let i = 0; i < PIPE_COUNT; i++) {
+              const x = Math.round(padX + i * slotW + (slotW - pipeW) / 2);
+              const fullPipeH = Math.round(pipeMaxFrac[i] * (baseBottom - 10));
+              const pipeTop = baseBottom - fullPipeH;
+
+              if (scanY > pipeTop) {
+                const brassBottom = Math.min(baseBottom, Math.ceil(scanY));
+                const brassH = Math.max(0, brassBottom - pipeTop);
+
+                if (brassH > 0) {
+                  ctx.fillStyle = i % 2 === 0 ? "#4D3B21" : "#40311B";
+                  ctx.fillRect(x, pipeTop, pipeW, brassH);
+
+                  ctx.fillStyle = i % 2 === 0 ? "#7D6238" : "#6B532E";
+                  ctx.fillRect(
+                    x + 2,
+                    pipeTop,
+                    Math.max(2, Math.floor(pipeW * 0.28)),
+                    brassH
+                  );
+
+                  ctx.fillStyle = "#22180D";
+                  ctx.fillRect(x + pipeW - 3, pipeTop, 3, brassH);
+
+                  ctx.fillStyle = "#9C7C46";
+                  ctx.fillRect(x - 1, pipeTop, pipeW + 2, 3);
+
+                  const mouthY = baseBottom - 36;
+                  if (mouthY > pipeTop + 8 && mouthY < brassBottom - 4) {
+                    const breath =
+                      0.18 + 0.16 * Math.sin(now * 0.0022 + i * 0.45);
+                    ctx.fillStyle = "#120D08";
+                    ctx.fillRect(x + 2, mouthY, pipeW - 4, 8);
+                    ctx.fillStyle = `rgba(${pal.primaryRgb}, ${breath.toFixed(3)})`;
+                    ctx.fillRect(x + 3, mouthY + 2, pipeW - 6, 3);
+                  }
+                }
               }
 
-              // Active glowing phosphor segments driven by live MIDI notes
-              const activeVal = energies[i];
-              const activePx = Math.round(activeVal * fullPipeH);
-              const totalSegs = Math.floor(activePx / (segH + segGap));
+              if (digitizeProgress > 0 && scanY < baseBottom) {
+                const digiTop = Math.max(pipeTop, Math.floor(scanY));
 
-              for (let s = 0; s < totalSegs; s++) {
-                const y = baseBottom - (s + 1) * (segH + segGap);
-                if (y < digiTop) break;
-                const isPeak = s === totalSegs - 1;
-                ctx.fillStyle = isPeak ? "#FEF9C3" : barColors[i];
-                ctx.fillRect(x, y, pipeW, segH);
+                ctx.fillStyle = `rgba(${pal.primaryRgb}, 0.075)`;
+                for (
+                  let y = baseBottom - segH;
+                  y >= digiTop;
+                  y -= segH + segGap
+                ) {
+                  ctx.fillRect(x, y, pipeW, segH);
+                }
 
-                // Subtle pixel inner highlight
-                if (!isPeak) {
-                  ctx.fillStyle = "rgba(255,255,255,0.22)";
-                  ctx.fillRect(x + 2, y + 1, Math.max(2, pipeW - 6), 2);
+                const activeVal = energies[i];
+                const activePx = Math.round(activeVal * fullPipeH);
+                const totalSegs = Math.floor(activePx / (segH + segGap));
+
+                for (let s = 0; s < totalSegs; s++) {
+                  const y = baseBottom - (s + 1) * (segH + segGap);
+                  if (y < digiTop) break;
+                  const isPeak = s === totalSegs - 1;
+                  ctx.fillStyle = isPeak ? pal.peak : barColors[i];
+                  ctx.fillRect(x, y, pipeW, segH);
+
+                  if (!isPeak) {
+                    ctx.fillStyle = "rgba(255,255,255,0.22)";
+                    ctx.fillRect(x + 2, y + 1, Math.max(2, pipeW - 6), 2);
+                  }
                 }
               }
             }
           }
 
-          // Antique Brass Windchest / Crossbar at base (morphs to phosphor trim)
-          ctx.fillStyle = phase === "dormant" ? "#261B11" : "#121D1A";
+          ctx.fillStyle = phase === "dormant" ? "#261B11" : "#12171A";
           ctx.fillRect(10, baseBottom + 2, w - 20, 12);
           ctx.fillStyle =
             phase === "dormant"
               ? "rgba(156, 120, 40, 0.45)"
-              : "rgba(94, 234, 212, 0.55)";
+              : `rgba(${pal.primaryRgb}, 0.6)`;
           ctx.fillRect(10, baseBottom + 2, w - 20, 2);
 
-          // Glowing Digitizing Scanline + Pixel Glitch Sparks during Awakening
           if (phase !== "dormant" && digitizeProgress < 1) {
-            ctx.fillStyle = "rgba(94, 234, 212, 0.9)";
+            ctx.fillStyle = `rgba(${pal.primaryRgb}, 0.92)`;
             ctx.fillRect(8, Math.round(scanY), w - 16, 3);
-            ctx.fillStyle = "rgba(94, 234, 212, 0.22)";
+            ctx.fillStyle = `rgba(${pal.primaryRgb}, 0.22)`;
             ctx.fillRect(8, Math.round(scanY) - 6, w - 16, 15);
 
-            // Pixelated glitch blocks scattering right along the scanline
             for (let g = 0; g < 18; g++) {
               const gx = Math.floor(
                 ((Math.sin(g * 73.1 + now * 0.02) + 1) * 0.5) * (w - 32) + 16
@@ -365,12 +460,11 @@ export default function ChiptunePrototypePage() {
               const gy = Math.round(
                 scanY + Math.cos(g * 41.7 + now * 0.03) * 14
               );
-              ctx.fillStyle = g % 2 === 0 ? "#FEF9C3" : "#5EEAD4";
+              ctx.fillStyle = g % 2 === 0 ? pal.peak : pal.primary;
               ctx.fillRect(gx, gy, 5, 5);
             }
           }
 
-          // Subtle CRT scanlines once digitized
           if (digitizeProgress > 0) {
             ctx.fillStyle = `rgba(0, 0, 0, ${(0.22 * digitizeProgress).toFixed(3)})`;
             for (let y = Math.max(0, Math.floor(scanY)); y < h; y += 3) {
@@ -551,12 +645,21 @@ export default function ChiptunePrototypePage() {
       <SecretConservatoryRoom
         awakened={phase !== "dormant"}
         isPlaying={isPlaying || phase === "awakening"}
+        themeId={themeId}
+        bossMode={bossMode}
         roomRef={roomRef}
       />
 
       {/* Subtle floating exit/restore pill ONLY when in Admire Room mode */}
       {phase === "awake" && roomView && (
         <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setVizMode((m) => (m === "bars" ? "falling" : "bars"))}
+            className="pixel-btn bg-[#101815]/85 px-3 py-2 font-pixel text-[9px] text-[#F5EBD6] backdrop-blur-sm"
+          >
+            {vizMode === "bars" ? "🎼 FALLING" : "📊 BARS"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -693,15 +796,23 @@ export default function ChiptunePrototypePage() {
             </div>
           )}
 
-          {/* The Arched Pipe Organ Alcove -> Digitized Phosphor Equalizer */}
+          {/* The Arched Pipe Organ Alcove -> Digitized Equalizer / Falling Notes */}
           <div
             className={`relative overflow-hidden border-[4px] bg-[#080A0B] transition-all duration-1000 ${
-              centeredMonolithMode ? "rounded-t-[130px] sm:rounded-t-[170px]" : "rounded-t-[48px]"
-            } ${
-              phase === "dormant"
-                ? "border-[#2D2218] shadow-[inset_0_24px_48px_rgba(0,0,0,0.95),0_18px_50px_rgba(0,0,0,0.85)]"
-                : "border-[#5EEAD4]/55 shadow-[inset_0_0_28px_rgba(0,0,0,0.95),0_0_40px_rgba(94,234,212,0.2)]"
+              centeredMonolithMode
+                ? "rounded-t-[130px] sm:rounded-t-[170px]"
+                : "rounded-t-[48px]"
             }`}
+            style={{
+              borderColor:
+                phase === "dormant"
+                  ? "#2D2218"
+                  : `rgba(${activePalette.primaryRgb}, 0.6)`,
+              boxShadow:
+                phase === "dormant"
+                  ? "inset 0 24px 48px rgba(0,0,0,0.95), 0 18px 50px rgba(0,0,0,0.85)"
+                  : `inset 0 0 28px rgba(0,0,0,0.95), 0 0 42px rgba(${activePalette.primaryRgb}, 0.24)`,
+            }}
           >
             <canvas
               ref={canvasRef}
@@ -832,6 +943,32 @@ export default function ChiptunePrototypePage() {
                   >
                     ↻ LOOP
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !bossMode;
+                      setBossMode(next);
+                      playerRef.current?.setBossMode(next);
+                      if (next) {
+                        preBossTempoRef.current = tempoRate;
+                        const boosted = Math.max(tempoRate, 1.25);
+                        setTempoRate(boosted);
+                        playerRef.current?.setTempoRate(boosted);
+                      } else {
+                        const restored = preBossTempoRef.current;
+                        setTempoRate(restored);
+                        playerRef.current?.setTempoRate(restored);
+                      }
+                    }}
+                    title="Adds an 8-bit NES drumline, gritty overdrive, and boss-fight visuals"
+                    className={`pixel-btn px-3 py-2 font-pixel text-[10px] ${
+                      bossMode
+                        ? "border-[#FF3B30] bg-[#7F1D1D] text-[#FFFBEB] shadow-[0_0_18px_rgba(255,59,48,0.65)]"
+                        : "bg-[#2A1B12] text-[#F4C44E]"
+                    }`}
+                  >
+                    🔥 BOSS
+                  </button>
                 </div>
 
                 {/* Live Sound Chip Presets */}
@@ -854,6 +991,72 @@ export default function ChiptunePrototypePage() {
                       {p.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Console Color Modes + Visualizer Mode Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#9C7828]/25 pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-pixel text-[8px] text-[#B8A88A]">
+                    CRT:
+                  </span>
+                  {CONSOLE_THEME_LIST.map((id) => {
+                    const t = CONSOLE_THEMES[id];
+                    const selected = !bossMode && themeId === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          if (bossMode) {
+                            setBossMode(false);
+                            playerRef.current?.setBossMode(false);
+                            const restored = preBossTempoRef.current;
+                            setTempoRate(restored);
+                            playerRef.current?.setTempoRate(restored);
+                          }
+                          setThemeId(id);
+                        }}
+                        className="pixel-btn flex items-center gap-1.5 px-2 py-1 font-pixel text-[8px]"
+                        style={{
+                          borderColor: selected ? t.primary : "rgba(156,120,40,0.45)",
+                          backgroundColor: selected ? t.pillarBg : "#120E0B",
+                          color: selected ? t.primary : "#B8A88A",
+                        }}
+                      >
+                        <span
+                          className="h-2 w-2"
+                          style={{ backgroundColor: t.primary }}
+                        />
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setVizMode("bars")}
+                    className={`pixel-btn px-2.5 py-1 font-pixel text-[8px] ${
+                      vizMode === "bars"
+                        ? "border-[#F4C44E] bg-[#3B2A14] text-[#F4C44E]"
+                        : "bg-[#120E0B] text-[#B8A88A]"
+                    }`}
+                  >
+                    📊 BARS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVizMode("falling")}
+                    className={`pixel-btn px-2.5 py-1 font-pixel text-[8px] ${
+                      vizMode === "falling"
+                        ? "border-[#5EEAD4] bg-[#12332C] text-[#5EEAD4]"
+                        : "bg-[#120E0B] text-[#B8A88A]"
+                    }`}
+                  >
+                    🎼 FALLING
+                  </button>
                 </div>
               </div>
 
