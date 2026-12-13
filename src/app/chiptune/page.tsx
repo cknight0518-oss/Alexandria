@@ -609,11 +609,11 @@ export default function ChiptunePrototypePage() {
                   SECRET ANNEX • AUX-08
                 </span>
                 <span className="text-[11px] italic text-[#B8A88A]/85">
-                  Behind a loose walnut panel in the Conservatory...
+                  It&apos;s a secret to everybody...
                 </span>
               </div>
               <h1 className="mt-2 font-pixel text-sm sm:text-base text-[#F4C44E] drop-shadow-[0_2px_12px_rgba(94,234,212,0.22)]">
-                THE SECRET CHAMBER
+                THE TEMPLE OF CHIMES
               </h1>
             </div>
 
