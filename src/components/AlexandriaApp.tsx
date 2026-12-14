@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { SessionProvider, useSession } from "next-auth/react";
 import { ArtTastePicker } from "@/components/ArtTastePicker";
@@ -43,16 +43,17 @@ import type { CatalogBook } from "@/types/catalog";
 import type { LibriVoxMatchMap } from "@/types/literature";
 import type { ArtTastes, MusicTastes, UserTastes } from "@/types/state";
 
+const emptySubscribe = () => () => {};
+
 function AlexandriaShell() {
   const { data: session, status: sessionStatus } = useSession();
-  const [authDenied, setAuthDenied] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("authError") === "AccessDenied") {
-      setAuthDenied(true);
-    }
-  }, []);
+  const authDenied = useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      new URLSearchParams(window.location.search).get("authError") ===
+      "AccessDenied",
+    () => false
+  );
 
   const {
     books,
@@ -291,27 +292,13 @@ function AlexandriaWorkspace({
     [handleChangeWing]
   );
 
-  const handleSaveArtTastes = async (artTastes: ArtTastes) => {
-    setSavingTastes(true);
-    try {
-      await patchState({ artTastes });
-      setEditingArtTastes(false);
-      handleResetBookcase();
-    } finally {
-      setSavingTastes(false);
-    }
-  };
-
-  const handleSaveMusicTastes = async (musicTastes: MusicTastes) => {
-    setSavingTastes(true);
-    try {
-      await patchState({ musicTastes });
-      setEditingMusicTastes(false);
-      handleResetBookcase();
-    } finally {
-      setSavingTastes(false);
-    }
-  };
+  const handleResetBookcase = useCallback(() => {
+    clearChoreographyTimers();
+    setSpotlightMode(false);
+    setSurpriseBuilding(false);
+    setLitResultCount(null);
+    setZoomTrigger((n) => n + 1);
+  }, [clearChoreographyTimers]);
 
   const handleChangeConservatoryRoom = useCallback(
     (nextRoom: ConservatoryRoom) => {
@@ -338,13 +325,27 @@ function AlexandriaWorkspace({
     [clearChoreographyTimers]
   );
 
-  const handleResetBookcase = useCallback(() => {
-    clearChoreographyTimers();
-    setSpotlightMode(false);
-    setSurpriseBuilding(false);
-    setLitResultCount(null);
-    setZoomTrigger((n) => n + 1);
-  }, [clearChoreographyTimers]);
+  const handleSaveArtTastes = async (artTastes: ArtTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ artTastes });
+      setEditingArtTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
+
+  const handleSaveMusicTastes = async (musicTastes: MusicTastes) => {
+    setSavingTastes(true);
+    try {
+      await patchState({ musicTastes });
+      setEditingMusicTastes(false);
+      handleResetBookcase();
+    } finally {
+      setSavingTastes(false);
+    }
+  };
 
   const handleToggleTbr = useCallback(
     async (slug: string) => {
