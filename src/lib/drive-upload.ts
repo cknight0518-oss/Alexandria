@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DriveApiError } from "@/lib/drive-state";
 
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
@@ -7,10 +8,15 @@ const EPUB_MIME_TYPE = "application/epub+zip";
 interface DriveFileEntry {
   id: string;
   name: string;
+  appProperties?: Record<string, string>;
 }
 
 interface DriveFileListResponse {
   files?: DriveFileEntry[];
+}
+
+function hashSourceId(sourceId: string): string {
+  return createHash("sha256").update(sourceId).digest("hex");
 }
 
 function escapeDriveQueryLiteral(value: string): string {
@@ -33,18 +39,21 @@ export async function uploadFileToDrive(params: {
   filename: string;
   mimeType: string;
   buffer: Buffer;
+  sourceId: string;
 }): Promise<DriveUploadResult> {
-  const { accessToken, folderId, filename, mimeType, buffer } = params;
+  const { accessToken, folderId, filename, mimeType, buffer, sourceId } =
+    params;
 
+  const sourceHash = hashSourceId(sourceId);
   const escapedName = escapeDriveQueryLiteral(filename);
   const escapedFolderId = escapeDriveQueryLiteral(folderId);
-  const query = `name = '${escapedName}' and '${escapedFolderId}' in parents and trashed = false`;
+  const query = `'${escapedFolderId}' in parents and trashed = false and (appProperties has { key='axSrc' and value='${sourceHash}' } or name = '${escapedName}')`;
   const searchParams = new URLSearchParams({
     q: query,
     spaces: "drive",
     orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name)",
+    pageSize: "10",
+    fields: "files(id,name,appProperties)",
   });
 
   const listRes = await fetch(
@@ -66,9 +75,16 @@ export async function uploadFileToDrive(params: {
   }
 
   const listData = (await listRes.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
-  if (existing?.id) {
-    return { fileId: existing.id, alreadyExisted: true };
+  const files = listData.files ?? [];
+  const hashMatch = files.find((f) => f.appProperties?.axSrc === sourceHash);
+  if (hashMatch?.id) {
+    return { fileId: hashMatch.id, alreadyExisted: true };
+  }
+  const legacyNameMatch = files.find(
+    (f) => f.name === filename && !f.appProperties?.axSrc
+  );
+  if (legacyNameMatch?.id) {
+    return { fileId: legacyNameMatch.id, alreadyExisted: true };
   }
 
   // Step 1: Initiate resumable upload session
@@ -76,6 +92,7 @@ export async function uploadFileToDrive(params: {
     name: filename,
     parents: [folderId],
     mimeType,
+    appProperties: { axSrc: sourceHash },
   });
 
   const initRes = await fetch(
@@ -145,6 +162,7 @@ export async function uploadEpubToDrive(params: {
   folderId: string;
   filename: string;
   buffer: Buffer;
+  sourceId: string;
 }): Promise<DriveUploadResult> {
   return uploadFileToDrive({
     ...params,

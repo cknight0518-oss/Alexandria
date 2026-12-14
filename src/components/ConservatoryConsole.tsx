@@ -371,6 +371,7 @@ export function ConservatoryConsole({
   const handleSaveMediaToDrive = async (params: {
     url: string;
     filename: string;
+    sourceId: string;
     wing: "audio" | "sheetMusic";
     mimeType: string;
   }) => {
@@ -580,6 +581,7 @@ export function ConservatoryConsole({
                       void handleSaveMediaToDrive({
                         url: selectedRec.downloadUrl,
                         filename: `${selectedRec.composer} - ${selectedRec.title}.mp3`,
+                        sourceId: selectedRec.id,
                         wing: "audio",
                         mimeType: "audio/mpeg",
                       })
@@ -779,6 +781,7 @@ export function ConservatoryConsole({
                       void handleSaveMediaToDrive({
                         url: selectedScore.pdfUrl,
                         filename: `${selectedScore.composer} - ${selectedScore.title}.pdf`,
+                        sourceId: selectedScore.id,
                         wing: "sheetMusic",
                         mimeType: "application/pdf",
                       })

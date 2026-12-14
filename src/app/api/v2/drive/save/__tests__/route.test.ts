@@ -91,6 +91,7 @@ describe("POST /api/v2/drive/save", () => {
       makeRequest({
         url: "https://www.artic.edu/iiif/2/abc/full/843,/0/default.jpg",
         filename: "Painting.jpg",
+        sourceId: "aic:1001",
         wing: "art",
         mimeType: "image/jpeg",
       })
@@ -117,6 +118,7 @@ describe("POST /api/v2/drive/save", () => {
       makeRequest({
         url: "https://openaccess-cdn.clevelandart.org/1234/1234_web.jpg",
         filename: "Painting.jpg",
+        sourceId: "cma:1234",
         wing: "art",
         mimeType: "image/jpeg",
       })
@@ -144,6 +146,7 @@ describe("POST /api/v2/drive/save", () => {
       makeRequest({
         url: "https://archive.org/download/chopin-nocturne/nocturne.mp3",
         filename: "Chopin - Nocturne.mp3",
+        sourceId: "ia:chopin-nocturne",
         wing: "audio",
         mimeType: "audio/mpeg",
       })
@@ -168,6 +171,7 @@ describe("POST /api/v2/drive/save", () => {
       makeRequest({
         url: "https://openaccess-cdn.clevelandart.org/1234/1234_web.jpg",
         filename: "Fake.jpg",
+        sourceId: "cma:fake",
         wing: "art",
         mimeType: "image/jpeg",
       })
@@ -198,6 +202,7 @@ describe("POST /api/v2/drive/save", () => {
       makeRequest({
         url: "https://archive.org/download/symphony/full.mp3",
         filename: "Symphony.mp3",
+        sourceId: "ia:symphony",
         wing: "audio",
         mimeType: "audio/mpeg",
       })

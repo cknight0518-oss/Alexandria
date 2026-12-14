@@ -46,6 +46,7 @@ const SaveToDriveSchema = z.object({
       message: "Media URL must point to an allowlisted public-domain host.",
     }),
   filename: z.string().trim().min(1).max(200),
+  sourceId: z.string().trim().min(1).max(200),
   wing: z.enum(["books", "audiobooks", "audio", "sheetMusic", "art"]),
   subPath: z.string().trim().min(1).max(100).optional(),
   mimeType: z.string().trim().min(3).max(100).optional(),
@@ -142,7 +143,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { url, filename, wing, subPath, mimeType: requestedMime } = parsed.data;
+  const {
+    url,
+    filename,
+    sourceId,
+    wing,
+    subPath,
+    mimeType: requestedMime,
+  } = parsed.data;
   const { accessToken } = auth.user;
 
   // 1. Fetch remote public-domain media
@@ -264,6 +272,7 @@ export async function POST(request: NextRequest) {
       filename: safeName,
       mimeType: contentType,
       buffer,
+      sourceId,
     });
 
     if (shouldCacheFolder) {

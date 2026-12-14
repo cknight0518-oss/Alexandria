@@ -145,6 +145,7 @@ export function ArtworkDetailModal({
         body: JSON.stringify({
           url: artwork.downloadUrl,
           filename,
+          sourceId: artwork.id,
           wing: "art",
           subPath: artwork.mediumCategory,
           mimeType: "image/jpeg",

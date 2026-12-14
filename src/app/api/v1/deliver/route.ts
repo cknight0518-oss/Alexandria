@@ -226,6 +226,7 @@ export async function POST(request: NextRequest) {
               folderId: targetDriveFolderId,
               filename: item.filename,
               buffer: item.buffer,
+              sourceId: item.book.slug,
             });
             uploadedIds.set(item.book.slug, upload.fileId);
           }
@@ -301,6 +302,7 @@ export async function POST(request: NextRequest) {
           folderId: targetDriveFolderId,
           filename: item.filename,
           buffer: item.buffer,
+          sourceId: item.book.slug,
         });
         driveFileIds.set(item.book.slug, upload.fileId);
       }
