@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
-import { DriveApiError } from "@/lib/drive-state";
+import {
+  DRIVE_API_BASE,
+  DRIVE_UPLOAD_BASE,
+  DriveApiError,
+  driveFetch,
+  escapeDriveQueryLiteral,
+} from "@/lib/drive-client";
 
-const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
-const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
 const EPUB_MIME_TYPE = "application/epub+zip";
 
 interface DriveFileEntry {
@@ -17,10 +21,6 @@ interface DriveFileListResponse {
 
 function hashSourceId(sourceId: string): string {
   return createHash("sha256").update(sourceId).digest("hex");
-}
-
-function escapeDriveQueryLiteral(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
 export interface DriveUploadResult {
@@ -56,23 +56,10 @@ export async function uploadFileToDrive(params: {
     fields: "files(id,name,appProperties)",
   });
 
-  const listRes = await fetch(
+  const listRes = await driveFetch(
     `${DRIVE_API_BASE}/files?${searchParams.toString()}`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      cache: "no-store",
-    }
+    accessToken
   );
-
-  if (!listRes.ok) {
-    const errText = await listRes.text().catch(() => "");
-    throw new DriveApiError(
-      `Google Drive lookup failed (${listRes.status}): ${errText.slice(0, 300)}`,
-      listRes.status
-    );
-  }
 
   const listData = (await listRes.json()) as DriveFileListResponse;
   const files = listData.files ?? [];
@@ -95,28 +82,19 @@ export async function uploadFileToDrive(params: {
     appProperties: { axSrc: sourceHash },
   });
 
-  const initRes = await fetch(
+  const initRes = await driveFetch(
     `${DRIVE_UPLOAD_BASE}/files?uploadType=resumable&fields=id`,
+    accessToken,
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json; charset=UTF-8",
         "X-Upload-Content-Type": mimeType,
         "X-Upload-Content-Length": String(buffer.length),
       },
       body: metadata,
-      cache: "no-store",
     }
   );
-
-  if (!initRes.ok) {
-    const errText = await initRes.text().catch(() => "");
-    throw new DriveApiError(
-      `Google Drive resumable upload init failed (${initRes.status}): ${errText.slice(0, 300)}`,
-      initRes.status
-    );
-  }
 
   const uploadUrl = initRes.headers.get("location");
   if (!uploadUrl) {

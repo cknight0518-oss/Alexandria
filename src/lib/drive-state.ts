@@ -1,4 +1,12 @@
 import {
+  DRIVE_API_BASE,
+  DRIVE_UPLOAD_BASE,
+  DriveApiError,
+  driveFetch,
+  driveFindFirst,
+  escapeDriveQueryLiteral,
+} from "@/lib/drive-client";
+import {
   DEFAULT_LIBRARY_STATE,
   WING_DEFAULT_PATHS,
   normalizeLibraryState,
@@ -6,23 +14,12 @@ import {
   type WingFolderKey,
 } from "@/types/state";
 
-const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
-const DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
+export { DriveApiError };
 
 export const LIBRARY_FOLDER_NAME = "Standard Ebooks";
 export const ALEXANDRIA_ROOT_FOLDER_NAME = "Alexandria";
 export const STATE_FILE_NAME = "library-state.json";
 const FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
-
-export class DriveApiError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "DriveApiError";
-    this.status = status;
-  }
-}
 
 interface DriveFileEntry {
   id: string;
@@ -31,44 +28,11 @@ interface DriveFileEntry {
   modifiedTime?: string;
 }
 
-interface DriveFileListResponse {
-  files?: DriveFileEntry[];
-}
-
 export interface LibraryStateHandle {
   state: LibraryState;
   fileId: string;
   folderId: string;
   modifiedTime?: string;
-}
-
-function escapeDriveQueryLiteral(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-}
-
-async function driveFetch(
-  url: string,
-  accessToken: string,
-  init: RequestInit = {}
-): Promise<Response> {
-  const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${accessToken}`);
-
-  const response = await fetch(url, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    const bodyText = await response.text().catch(() => "");
-    throw new DriveApiError(
-      `Google Drive API error (${response.status}): ${bodyText.slice(0, 300)}`,
-      response.status
-    );
-  }
-
-  return response;
 }
 
 /**
@@ -79,20 +43,7 @@ export async function findOrCreateLibraryFolder(
   accessToken: string
 ): Promise<string> {
   const query = `name = '${LIBRARY_FOLDER_NAME}' and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime)",
-  });
-
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
-  );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
+  const existing = await driveFindFirst<DriveFileEntry>(accessToken, query);
 
   if (existing?.id) {
     return existing.id;
@@ -133,20 +84,7 @@ export async function findOrCreateSubfolder(
   const escapedName = escapeDriveQueryLiteral(subfolderName);
   const escapedParentId = escapeDriveQueryLiteral(parentFolderId);
   const query = `name = '${escapedName}' and '${escapedParentId}' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime)",
-  });
-
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
-  );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
+  const existing = await driveFindFirst<DriveFileEntry>(accessToken, query);
 
   if (existing?.id) {
     return { id: existing.id, name: existing.name || subfolderName };
@@ -186,20 +124,7 @@ export async function findOrCreateAlexandriaRoot(
   accessToken: string
 ): Promise<{ id: string; name: string }> {
   const query = `name = '${ALEXANDRIA_ROOT_FOLDER_NAME}' and 'root' in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime)",
-  });
-
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
-  );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
+  const existing = await driveFindFirst<DriveFileEntry>(accessToken, query);
   if (existing?.id) {
     return { id: existing.id, name: existing.name || ALEXANDRIA_ROOT_FOLDER_NAME };
   }
@@ -311,20 +236,11 @@ export async function findOrCreateStateFile(
 ): Promise<{ fileId: string; created: boolean; modifiedTime?: string }> {
   const escapedFolderId = escapeDriveQueryLiteral(folderId);
   const query = `name = '${STATE_FILE_NAME}' and '${escapedFolderId}' in parents and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime,modifiedTime)",
-  });
-
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
+  const existing = await driveFindFirst<DriveFileEntry>(
+    accessToken,
+    query,
+    "files(id,name,createdTime,modifiedTime)"
   );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
 
   if (existing?.id) {
     return {
@@ -399,19 +315,8 @@ async function findExistingFolderByName(
 ): Promise<string | null> {
   const escaped = escapeDriveQueryLiteral(folderName);
   const query = `name = '${escaped}' and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime)",
-  });
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
-  );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  return listData.files?.[0]?.id ?? null;
+  const existing = await driveFindFirst<DriveFileEntry>(accessToken, query);
+  return existing?.id ?? null;
 }
 
 async function findExistingStateFileInFolder(
@@ -420,19 +325,11 @@ async function findExistingStateFileInFolder(
 ): Promise<{ fileId: string; modifiedTime?: string } | null> {
   const escapedFolderId = escapeDriveQueryLiteral(folderId);
   const query = `name = '${STATE_FILE_NAME}' and '${escapedFolderId}' in parents and trashed = false`;
-  const params = new URLSearchParams({
-    q: query,
-    spaces: "drive",
-    orderBy: "createdTime asc",
-    pageSize: "1",
-    fields: "files(id,name,createdTime,modifiedTime)",
-  });
-  const listResponse = await driveFetch(
-    `${DRIVE_API_BASE}/files?${params.toString()}`,
-    accessToken
+  const existing = await driveFindFirst<DriveFileEntry>(
+    accessToken,
+    query,
+    "files(id,name,createdTime,modifiedTime)"
   );
-  const listData = (await listResponse.json()) as DriveFileListResponse;
-  const existing = listData.files?.[0];
   if (!existing?.id) return null;
   return { fileId: existing.id, modifiedTime: existing.modifiedTime };
 }
