@@ -208,4 +208,74 @@ describe("POST /api/v1/deliver", () => {
     expect(body.state).toBeUndefined();
     expect(mockMutateLibraryState).not.toHaveBeenCalled();
   });
+
+  it("allows Drive-only saves when Kindle rate limit is reached (1.5)", async () => {
+    const now = new Date().toISOString();
+    for (let i = 0; i < 15; i++) {
+      currentState.sent[`book-${i}`] = {
+        sentAt: now,
+        destinations: ["kindle"],
+      };
+    }
+    mockUploadEpubToDrive.mockResolvedValue({ fileId: "drive-only-file" });
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: false,
+        saveToDrive: true,
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.delivered[0].destinations).toEqual(["drive"]);
+    expect(mockSendEpubsToKindle).not.toHaveBeenCalled();
+  });
+
+  it("does not count Drive-only records toward the Kindle rate limit (1.5)", async () => {
+    const now = new Date().toISOString();
+    for (let i = 0; i < 20; i++) {
+      currentState.sent[`drive-book-${i}`] = {
+        sentAt: now,
+        destinations: ["drive"],
+        driveFileId: `f-${i}`,
+      };
+    }
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: true,
+        saveToDrive: false,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockSendEpubsToKindle).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects rate-limited Kindle requests before resolving Drive folders (1.5)", async () => {
+    const now = new Date().toISOString();
+    for (let i = 0; i < 15; i++) {
+      currentState.sent[`kindle-book-${i}`] = {
+        sentAt: now,
+        destinations: ["kindle"],
+      };
+    }
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: true,
+        saveToDrive: true,
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(429);
+    expect(body.error.code).toBe("RATE_LIMITED");
+    expect(body.error.message).toContain("15 Kindle deliveries per 10 minutes");
+    expect(mockResolveWingDriveFolder).not.toHaveBeenCalled();
+  });
 });

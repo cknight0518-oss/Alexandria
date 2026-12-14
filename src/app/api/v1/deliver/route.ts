@@ -28,9 +28,10 @@ const MAX_RAW_ATTACHMENT_BYTES = 18 * 1024 * 1024; // ~25 MB Gmail cap after bas
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_SENT = 15;
 
-function countRecentDeliveries(state: LibraryState, nowMs: number): number {
+function countRecentKindleDeliveries(state: LibraryState, nowMs: number): number {
   let count = 0;
   for (const record of Object.values(state.sent)) {
+    if (!record.destinations.includes("kindle")) continue;
     const sentMs = Date.parse(record.sentAt);
     if (Number.isFinite(sentMs) && nowMs - sentMs <= RATE_LIMIT_WINDOW_MS) {
       count++;
@@ -122,6 +123,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Validate Kindle settings and rate limit before any Drive folder side effects
+  if (sendToKindle) {
+    if (
+      !initialState.kindleEmail ||
+      !initialState.kindleEmail.toLowerCase().endsWith("@kindle.com")
+    ) {
+      return apiError(
+        400,
+        "KINDLE_EMAIL_MISSING",
+        "Please configure a valid @kindle.com address in Settings before sending books to Kindle."
+      );
+    }
+
+    const recentCount = countRecentKindleDeliveries(initialState, Date.now());
+    if (recentCount >= RATE_LIMIT_MAX_SENT) {
+      return apiError(
+        429,
+        "RATE_LIMITED",
+        "Delivery rate limit reached (15 Kindle deliveries per 10 minutes). Please wait a few minutes before sending more."
+      );
+    }
+  }
+
   // Resolve target Books folder (custom wingFolders.books -> v1 driveFolderId -> auto /Books subfolder)
   let targetDriveFolderId = initialState.driveFolderId || folderId;
   let targetDriveFolderLabel = initialState.driveFolderName || "Standard Ebooks";
@@ -148,27 +172,6 @@ export async function POST(request: NextRequest) {
         "Failed to resolve your Google Drive Books folder."
       );
     }
-  }
-
-  if (
-    sendToKindle &&
-    (!initialState.kindleEmail ||
-      !initialState.kindleEmail.toLowerCase().endsWith("@kindle.com"))
-  ) {
-    return apiError(
-      400,
-      "KINDLE_EMAIL_MISSING",
-      "Please configure a valid @kindle.com address in Settings before sending books to Kindle."
-    );
-  }
-
-  const recentCount = countRecentDeliveries(initialState, Date.now());
-  if (recentCount >= RATE_LIMIT_MAX_SENT) {
-    return apiError(
-      429,
-      "RATE_LIMITED",
-      "Delivery rate limit reached (15 books per 10 minutes). Please wait a few minutes before sending more."
-    );
   }
 
   // 2. Fetch & Verify EPUB Binary for each book
