@@ -92,7 +92,9 @@ export default function ChiptunePrototypePage() {
   const smoothEnergyRef = useRef(0);
   const awakenStartedAtRef = useRef<number>(0);
   const phaseRef = useRef<RoomPhase>("dormant");
-  phaseRef.current = phase;
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
   const pendingRandomPlayRef = useRef(false);
 
   // Initialize standalone player + spooky Zelda-dungeon ambience
@@ -164,9 +166,11 @@ export default function ChiptunePrototypePage() {
 
   const activePalette = bossMode ? BOSS_PALETTE : CONSOLE_THEMES[themeId];
   const paletteRef = useRef(activePalette);
-  paletteRef.current = activePalette;
   const vizModeRef = useRef<VisualizerMode>(vizMode);
-  vizModeRef.current = vizMode;
+  useEffect(() => {
+    paletteRef.current = activePalette;
+    vizModeRef.current = vizMode;
+  }, [activePalette, vizMode]);
 
   // Animation loop: antique brass pipe organ -> digitizing scanline -> live phosphor bars OR falling notes
   useEffect(() => {
