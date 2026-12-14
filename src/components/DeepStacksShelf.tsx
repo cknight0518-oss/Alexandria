@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { ProceduralBookCover } from "@/components/ProceduralBookCover";
 import { audioEngine } from "@/lib/audio-engine";
+import { deliverItems } from "@/lib/client/deliver";
 import type { CatalogBook } from "@/types/catalog";
-import type { DeliverResponse } from "@/types/deliver";
 import type {
   GutenbergBook,
   GutenbergSearchResponse,
@@ -280,48 +280,35 @@ export function DeepStacksShelf({
     audioEngine.playClick();
 
     try {
-      const res = await fetch("/api/v1/deliver", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          books: [
-            {
-              slug: selectedBook.slug,
-              title: selectedBook.title,
-              author: selectedBook.author,
-              epubUrl: selectedBook.epubUrl,
-              ...(selectedBook.epubNoImagesUrl
-                ? { fallbackEpubUrl: selectedBook.epubNoImagesUrl }
-                : {}),
-            },
-          ],
-          sendToKindle,
-          saveToDrive,
-        }),
+      const result = await deliverItems({
+        books: [
+          {
+            slug: selectedBook.slug,
+            title: selectedBook.title,
+            author: selectedBook.author,
+            epubUrl: selectedBook.epubUrl,
+            ...(selectedBook.epubNoImagesUrl
+              ? { fallbackEpubUrl: selectedBook.epubNoImagesUrl }
+              : {}),
+          },
+        ],
+        sendToKindle,
+        saveToDrive,
       });
 
-      const body = (await res.json().catch(() => null)) as
-        | DeliverResponse
-        | { error?: { code?: string; message?: string } }
-        | null;
-
-      if (!res.ok) {
-        const errCode = body && "error" in body ? body.error?.code : undefined;
-        const errMsg =
-          (body && "error" in body ? body.error?.message : undefined) ??
-          "Delivery failed.";
+      if (!result.ok) {
+        if (result.state) {
+          onStateUpdated(result.state);
+        }
         setStatusMessage({
           type: "error",
-          text: errMsg,
-          needsSettings: errCode === "KINDLE_EMAIL_MISSING",
+          text: result.message,
+          needsSettings: result.code === "KINDLE_EMAIL_MISSING",
         });
         return;
       }
 
-      if (body && "state" in body) {
-        onStateUpdated(body.state);
-      }
+      onStateUpdated(result.data.state);
 
       audioEngine.playSuccess();
       setStatusMessage({
@@ -332,11 +319,6 @@ export function DeepStacksShelf({
             : mode === "drive"
               ? "Saved to Google Drive!"
               : "Delivered to your Kindle!",
-      });
-    } catch {
-      setStatusMessage({
-        type: "error",
-        text: "Network error while delivering book. Please try again.",
       });
     } finally {
       setDelivering(null);

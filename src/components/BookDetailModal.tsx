@@ -5,8 +5,8 @@ import { useState } from "react";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { audioEngine } from "@/lib/audio-engine";
 import { formatReadingTime, getCoverProxyUrl } from "@/lib/catalog-utils";
+import { deliverItems } from "@/lib/client/deliver";
 import type { CatalogBook } from "@/types/catalog";
-import type { DeliverResponse } from "@/types/deliver";
 import type {
   LibriVoxMatchEntry,
   LibriVoxSearchResponse,
@@ -127,46 +127,32 @@ export function BookDetailModal({
     audioEngine.playClick();
 
     try {
-      const res = await fetch("/api/v1/deliver", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          books: [
-            {
-              slug: book.slug,
-              title: book.title,
-              author: book.author,
-              epubUrl: book.epubUrl,
-            },
-          ],
-          sendToKindle,
-          saveToDrive,
-        }),
+      const result = await deliverItems({
+        books: [
+          {
+            slug: book.slug,
+            title: book.title,
+            author: book.author,
+            epubUrl: book.epubUrl,
+          },
+        ],
+        sendToKindle,
+        saveToDrive,
       });
 
-      const body = (await res.json().catch(() => null)) as
-        | DeliverResponse
-        | { error?: { code?: string; message?: string } }
-        | null;
-
-      if (!res.ok) {
-        const errCode =
-          body && "error" in body ? body.error?.code : undefined;
-        const errMsg =
-          (body && "error" in body ? body.error?.message : undefined) ??
-          "Delivery failed.";
+      if (!result.ok) {
+        if (result.state) {
+          onStateUpdated(result.state);
+        }
         setStatusMessage({
           type: "error",
-          text: errMsg,
-          needsSettings: errCode === "KINDLE_EMAIL_MISSING",
+          text: result.message,
+          needsSettings: result.code === "KINDLE_EMAIL_MISSING",
         });
         return;
       }
 
-      if (body && "state" in body) {
-        onStateUpdated(body.state);
-      }
+      onStateUpdated(result.data.state);
 
       audioEngine.playSuccess();
       setStatusMessage({
@@ -177,11 +163,6 @@ export function BookDetailModal({
             : mode === "drive"
               ? `Saved to Google Drive ${folderLabel}!`
               : "Delivered to your Kindle!",
-      });
-    } catch {
-      setStatusMessage({
-        type: "error",
-        text: "Network error while delivering book. Please try again.",
       });
     } finally {
       setDelivering(null);

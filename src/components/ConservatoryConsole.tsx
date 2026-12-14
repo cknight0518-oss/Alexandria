@@ -6,6 +6,7 @@ import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import type { ConservatoryRoom } from "@/components/LivingConservatory";
 import { MusicRevealOverlay } from "@/components/MusicRevealOverlay";
 import { audioEngine } from "@/lib/audio-engine";
+import { deliverItems } from "@/lib/client/deliver";
 import {
   findMatchingRecordingForScore,
   findMatchingScoreForRecording,
@@ -417,11 +418,8 @@ export function ConservatoryConsole({
     setActionMsg(null);
     audioEngine.playClick();
     try {
-      const res = await fetch("/api/v1/deliver", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await deliverItems(
+        {
           books: [
             {
               slug: score.id,
@@ -432,26 +430,23 @@ export function ConservatoryConsole({
           ],
           sendToKindle: true,
           saveToDrive: false,
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as
-        | { state?: LibraryState; error?: { message?: string } }
-        | null;
-      if (!res.ok) {
+        },
+        "Failed to send PDF to Kindle."
+      );
+      if (!result.ok) {
+        if (result.state) onStateUpdated(result.state);
         setActionMsg({
           type: "error",
-          text: body?.error?.message ?? "Failed to send PDF to Kindle.",
+          text: result.message,
         });
         return;
       }
-      if (body?.state) onStateUpdated(body.state);
+      onStateUpdated(result.data.state);
       audioEngine.playSuccess();
       setActionMsg({
         type: "success",
         text: "PDF sheet music delivered to your Kindle!",
       });
-    } catch {
-      setActionMsg({ type: "error", text: "Network error sending to Kindle." });
     } finally {
       setActionBusy(null);
     }
