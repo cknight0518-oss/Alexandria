@@ -9,9 +9,12 @@ import {
   resolveWingDriveFolder,
 } from "@/lib/drive-state";
 import { uploadFileToDrive } from "@/lib/drive-upload";
+import { ResponseTooLargeError, readBodyWithLimit } from "@/lib/http";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+const MAX_SAVE_BYTES = 50 * 1024 * 1024;
 
 const ALLOWED_MEDIA_HOSTS = [
   "openaccess-cdn.clevelandart.org",
@@ -122,7 +125,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    buffer = Buffer.from(await upstream.arrayBuffer());
+    buffer = await readBodyWithLimit(upstream, MAX_SAVE_BYTES);
     if (buffer.length < 256) {
       return apiError(
         422,
@@ -130,7 +133,14 @@ export async function POST(request: NextRequest) {
         "Downloaded file was unexpectedly empty."
       );
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return apiError(
+        413,
+        "ATTACHMENT_TOO_LARGE",
+        "File exceeds the 50 MB Google Drive save limit. Use Direct Download instead."
+      );
+    }
     return apiError(
       502,
       "EPUB_FETCH_FAILED",

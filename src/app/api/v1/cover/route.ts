@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { ResponseTooLargeError, readBodyWithLimit } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -73,26 +74,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const contentLengthHeader = upstream.headers.get("content-length");
-    if (contentLengthHeader) {
-      const declaredLength = Number.parseInt(contentLengthHeader, 10);
-      if (Number.isFinite(declaredLength) && declaredLength > MAX_COVER_BYTES) {
-        return NextResponse.json(
-          { error: "Cover image exceeds maximum allowed size" },
-          { status: 422 }
-        );
-      }
-    }
-
-    const buffer = await upstream.arrayBuffer();
-    if (buffer.byteLength === 0 || buffer.byteLength > MAX_COVER_BYTES) {
+    const buffer = await readBodyWithLimit(upstream, MAX_COVER_BYTES);
+    if (buffer.length === 0) {
       return NextResponse.json(
         { error: "Cover image size out of bounds" },
         { status: 422 }
       );
     }
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "Content-Type": rawMime === "image/jpg" ? "image/jpeg" : rawMime,
@@ -101,7 +91,13 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
       },
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return NextResponse.json(
+        { error: "Cover image exceeds maximum allowed size" },
+        { status: 422 }
+      );
+    }
     return NextResponse.json(
       { error: "Failed to fetch cover image" },
       { status: 502 }

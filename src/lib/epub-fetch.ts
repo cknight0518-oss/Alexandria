@@ -1,7 +1,9 @@
+import { ResponseTooLargeError, readBodyWithLimit } from "@/lib/http";
 import type { DeliverBookInput } from "@/types/deliver";
 
 const STANDARD_EBOOKS_ORIGIN = "https://standardebooks.org";
 const EPUB_FETCH_TIMEOUT_MS = 15_000;
+const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
 const USER_AGENT =
   "AlexandriaLibrary/1.0 (+https://github.com/alexandria; personal Kindle delivery)";
 
@@ -136,8 +138,7 @@ async function downloadEpubCandidate(
     return null;
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
+  const buffer = await readBodyWithLimit(response, MAX_DOCUMENT_BYTES);
   const contentType = response.headers.get("content-type");
 
   if (isValidEpubBinary(buffer, contentType)) {
@@ -251,7 +252,17 @@ export async function fetchVerifiedEpub(
         `Could not download Mutopia PDF score for "${book.title}" (HTTP ${response.status}).`
       );
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
+    let buffer: Buffer;
+    try {
+      buffer = await readBodyWithLimit(response, MAX_DOCUMENT_BYTES);
+    } catch (err) {
+      if (err instanceof ResponseTooLargeError) {
+        throw new EpubFetchError(
+          `Mutopia PDF score for "${book.title}" exceeds the 50 MB size limit.`
+        );
+      }
+      throw err;
+    }
     if (!isValidPdfBinary(buffer, response.headers.get("content-type"))) {
       throw new EpubFetchError(
         `Downloaded score for "${book.title}" failed PDF verification.`

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAuthorizedUser } from "@/lib/auth-guard";
+import { ResponseTooLargeError, readBodyWithLimit } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -54,8 +55,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const buf = await upstream.arrayBuffer();
-    if (buf.byteLength < 14 || buf.byteLength > MAX_MIDI_BYTES) {
+    const buf = await readBodyWithLimit(upstream, MAX_MIDI_BYTES);
+    if (buf.length < 14) {
       return NextResponse.json(
         { error: "MIDI file size out of bounds." },
         { status: 422 }
@@ -63,12 +64,11 @@ export async function GET(req: NextRequest) {
     }
 
     // Verify Standard MIDI File header: "MThd" (0x4D 0x54 0x68 0x64)
-    const header = new Uint8Array(buf, 0, 4);
     if (
-      header[0] !== 0x4d ||
-      header[1] !== 0x54 ||
-      header[2] !== 0x68 ||
-      header[3] !== 0x64
+      buf[0] !== 0x4d ||
+      buf[1] !== 0x54 ||
+      buf[2] !== 0x68 ||
+      buf[3] !== 0x64
     ) {
       return NextResponse.json(
         { error: "Upstream response is not a valid Standard MIDI file." },
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return new NextResponse(buf, {
+    return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {
         "Content-Type": "audio/midi",
@@ -84,6 +84,12 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return NextResponse.json(
+        { error: "MIDI file size out of bounds." },
+        { status: 422 }
+      );
+    }
     const msg = err instanceof Error ? err.message : "Failed to fetch MIDI";
     return NextResponse.json({ error: msg }, { status: 502 });
   } finally {
