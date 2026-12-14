@@ -39,6 +39,40 @@ function countRecentDeliveries(state: LibraryState, nowMs: number): number {
   return count;
 }
 
+function applyDeliveryToState(
+  current: LibraryState,
+  params: {
+    fetched: FetchedEpub[];
+    destinationsBySlug: Map<string, DeliveryDestination[]>;
+    driveFileIds: Map<string, string>;
+    sentAt: string;
+    cacheBooksSubfolder: { id: string; name: string } | null;
+  }
+): LibraryState {
+  const next = structuredClone(current);
+  if (params.cacheBooksSubfolder && !next.wingFolders?.books) {
+    next.wingFolders = {
+      ...(next.wingFolders ?? {}),
+      books: {
+        id: params.cacheBooksSubfolder.id,
+        name: params.cacheBooksSubfolder.name,
+        isCustom: false,
+      },
+    };
+  }
+  for (const item of params.fetched) {
+    const slug = item.book.slug;
+    const destinations = params.destinationsBySlug.get(slug) ?? [];
+    const driveFileId = params.driveFileIds.get(slug);
+    next.sent[slug] = {
+      sentAt: params.sentAt,
+      destinations,
+      ...(driveFileId ? { driveFileId } : {}),
+    };
+  }
+  return next;
+}
+
 export async function POST(request: NextRequest) {
   const auth = await requireAuthorizedUser(request);
   if (!auth.ok) {
@@ -257,6 +291,49 @@ export async function POST(request: NextRequest) {
         driveFileIds.set(item.book.slug, upload.fileId);
       }
     } catch (err) {
+      if (sendToKindle) {
+        console.error("[api/v1/deliver] Drive EPUB upload error after Kindle send:", err);
+        const partialSentAt = new Date().toISOString();
+        const destinationsBySlug = new Map<string, DeliveryDestination[]>();
+        for (const item of fetched) {
+          const uploaded = driveFileIds.has(item.book.slug);
+          destinationsBySlug.set(
+            item.book.slug,
+            uploaded ? ["kindle", "drive"] : ["kindle"]
+          );
+        }
+        try {
+          const updated = await mutateLibraryState(
+            accessToken,
+            (current) =>
+              applyDeliveryToState(current, {
+                fetched,
+                destinationsBySlug,
+                driveFileIds,
+                sentAt: partialSentAt,
+                cacheBooksSubfolder,
+              }),
+            { maxAttempts: 5 }
+          );
+          return apiError(
+            502,
+            "DRIVE_SYNC_FAILED",
+            "Book(s) were emailed to Kindle, but uploading to Google Drive failed.",
+            undefined,
+            { state: updated.state }
+          );
+        } catch (stateErr) {
+          console.error(
+            "[api/v1/deliver] Failed to persist Kindle send after Drive upload error:",
+            stateErr
+          );
+          return apiError(
+            502,
+            "DRIVE_SYNC_FAILED",
+            "Delivery succeeded, but updating library-state.json on Google Drive failed."
+          );
+        }
+      }
       if (err instanceof DriveApiError && err.status === 401) {
         return apiError(
           401,
@@ -268,9 +345,7 @@ export async function POST(request: NextRequest) {
       return apiError(
         502,
         "DRIVE_SYNC_FAILED",
-        sendToKindle
-          ? "Book(s) were emailed to Kindle, but uploading to Google Drive failed."
-          : "Failed to upload EPUB(s) to your Google Drive folder."
+        "Failed to upload EPUB(s) to your Google Drive folder."
       );
     }
   }
@@ -281,33 +356,22 @@ export async function POST(request: NextRequest) {
     ...(sendToKindle ? (["kindle"] as const) : []),
     ...(saveToDrive ? (["drive"] as const) : []),
   ];
+  const destinationsBySlug = new Map<string, DeliveryDestination[]>(
+    fetched.map((item) => [item.book.slug, destinations])
+  );
 
   let updatedState: LibraryState;
   try {
     const updated = await mutateLibraryState(
       accessToken,
-      (current) => {
-        const next = structuredClone(current);
-        if (cacheBooksSubfolder && !next.wingFolders?.books) {
-          next.wingFolders = {
-            ...(next.wingFolders ?? {}),
-            books: {
-              id: cacheBooksSubfolder.id,
-              name: cacheBooksSubfolder.name,
-              isCustom: false,
-            },
-          };
-        }
-        for (const item of fetched) {
-          const driveFileId = driveFileIds.get(item.book.slug);
-          next.sent[item.book.slug] = {
-            sentAt,
-            destinations,
-            ...(driveFileId ? { driveFileId } : {}),
-          };
-        }
-        return next;
-      },
+      (current) =>
+        applyDeliveryToState(current, {
+          fetched,
+          destinationsBySlug,
+          driveFileIds,
+          sentAt,
+          cacheBooksSubfolder,
+        }),
       { maxAttempts: 5 }
     );
     updatedState = updated.state;

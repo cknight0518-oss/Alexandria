@@ -1,0 +1,151 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_LIBRARY_STATE, type LibraryState } from "@/types/state";
+
+const mockRequireAuthorizedUser = vi.fn();
+const mockReadLibraryState = vi.fn();
+const mockMutateLibraryState = vi.fn();
+const mockResolveWingDriveFolder = vi.fn();
+const mockUploadEpubToDrive = vi.fn();
+const mockFetchVerifiedEpub = vi.fn();
+const mockSendEpubsToKindle = vi.fn();
+
+vi.mock("@/lib/auth-guard", () => ({
+  requireAuthorizedUser: (...args: unknown[]) =>
+    mockRequireAuthorizedUser(...args),
+}));
+
+vi.mock("@/lib/drive-state", () => ({
+  DriveApiError: class DriveApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.name = "DriveApiError";
+      this.status = status;
+    }
+  },
+  readLibraryState: (...args: unknown[]) => mockReadLibraryState(...args),
+  mutateLibraryState: (...args: unknown[]) => mockMutateLibraryState(...args),
+  resolveWingDriveFolder: (...args: unknown[]) =>
+    mockResolveWingDriveFolder(...args),
+}));
+
+vi.mock("@/lib/drive-upload", () => ({
+  uploadEpubToDrive: (...args: unknown[]) => mockUploadEpubToDrive(...args),
+}));
+
+vi.mock("@/lib/epub-fetch", () => ({
+  EpubFetchError: class EpubFetchError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "EpubFetchError";
+    }
+  },
+  fetchVerifiedEpub: (...args: unknown[]) => mockFetchVerifiedEpub(...args),
+}));
+
+vi.mock("@/lib/mailer", () => ({
+  MailDeliveryError: class MailDeliveryError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "MailDeliveryError";
+    }
+  },
+  sendEpubsToKindle: (...args: unknown[]) => mockSendEpubsToKindle(...args),
+}));
+
+import { POST } from "@/app/api/v1/deliver/route";
+
+const sampleBook = {
+  slug: "jane-austen/pride-and-prejudice",
+  title: "Pride and Prejudice",
+  author: "Jane Austen",
+  epubUrl:
+    "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub",
+};
+
+function makeRequest(body: unknown): NextRequest {
+  return new NextRequest("http://localhost:3000/api/v1/deliver", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("POST /api/v1/deliver", () => {
+  let currentState: LibraryState;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentState = {
+      ...structuredClone(DEFAULT_LIBRARY_STATE),
+      kindleEmail: "reader@kindle.com",
+      rev: 1,
+    };
+
+    mockRequireAuthorizedUser.mockResolvedValue({
+      ok: true,
+      user: { email: "reader@example.com", accessToken: "test-token" },
+    });
+
+    mockReadLibraryState.mockImplementation(async () => ({
+      state: structuredClone(currentState),
+      fileId: "state-file-id",
+      folderId: "root-folder-id",
+    }));
+
+    mockMutateLibraryState.mockImplementation(
+      async (
+        _token: string,
+        mutator: (current: LibraryState) => LibraryState
+      ) => {
+        const next = mutator(structuredClone(currentState));
+        next.rev = currentState.rev + 1;
+        currentState = next;
+        return {
+          state: structuredClone(currentState),
+          fileId: "state-file-id",
+          folderId: "root-folder-id",
+        };
+      }
+    );
+
+    mockResolveWingDriveFolder.mockResolvedValue({
+      folderId: "books-folder-id",
+      folderName: "Books",
+      shouldCache: true,
+    });
+
+    mockFetchVerifiedEpub.mockResolvedValue({
+      book: sampleBook,
+      filename: "Jane Austen - Pride and Prejudice.epub",
+      buffer: Buffer.from("PK\x03\x04dummy-epub"),
+    });
+
+    mockSendEpubsToKindle.mockResolvedValue(undefined);
+  });
+
+  it("records Kindle send and returns updated state in 502 when Drive upload fails (1.1)", async () => {
+    mockUploadEpubToDrive.mockRejectedValue(new Error("Drive unavailable"));
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: true,
+        saveToDrive: true,
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body.error.code).toBe("DRIVE_SYNC_FAILED");
+    expect(body.error.message).toContain("emailed to Kindle");
+    expect(mockSendEpubsToKindle).toHaveBeenCalledTimes(1);
+    expect(mockMutateLibraryState).toHaveBeenCalledTimes(1);
+    expect(body.state).toBeDefined();
+    expect(body.state.sent[sampleBook.slug]).toMatchObject({
+      destinations: ["kindle"],
+    });
+    expect(body.state.sent[sampleBook.slug].driveFileId).toBeUndefined();
+  });
+});
