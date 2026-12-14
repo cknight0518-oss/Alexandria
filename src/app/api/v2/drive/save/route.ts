@@ -51,6 +51,64 @@ const SaveToDriveSchema = z.object({
   mimeType: z.string().trim().min(3).max(100).optional(),
 });
 
+function matchesFileSignature(buffer: Buffer, mimeType: string): boolean {
+  const mime = mimeType.toLowerCase();
+
+  if (mime === "image/jpeg" || mime === "image/jpg") {
+    return (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+
+  if (mime === "image/png") {
+    return (
+      buffer.length >= 4 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+
+  if (mime === "image/webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+
+  if (mime === "application/pdf") {
+    return (
+      buffer.length >= 5 &&
+      buffer.subarray(0, 5).toString("ascii") === "%PDF-"
+    );
+  }
+
+  if (mime === "audio/mpeg" || mime === "audio/mp3") {
+    if (
+      buffer.length >= 3 &&
+      buffer[0] === 0x49 &&
+      buffer[1] === 0x44 &&
+      buffer[2] === 0x33
+    ) {
+      return true;
+    }
+    const scanLimit = Math.min(buffer.length - 1, 4096);
+    for (let i = 0; i < scanLimit; i++) {
+      if (buffer[i] === 0xff && (buffer[i + 1] & 0xe0) === 0xe0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return true;
+}
+
 function sanitizeFilename(name: string): string {
   return (
     name
@@ -112,12 +170,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    contentType =
-      requestedMime ||
-      upstream.headers.get("content-type")?.split(";")[0]?.trim() ||
-      "application/octet-stream";
+    const upstreamMime =
+      upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ??
+      "";
 
-    if (contentType.toLowerCase().includes("text/html")) {
+    if (
+      upstreamMime === "text/html" ||
+      upstreamMime === "application/xhtml+xml"
+    ) {
       return apiError(
         422,
         "EPUB_FETCH_FAILED",
@@ -125,12 +185,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    contentType =
+      !upstreamMime || upstreamMime === "application/octet-stream"
+        ? requestedMime || "application/octet-stream"
+        : upstreamMime;
+
     buffer = await readBodyWithLimit(upstream, MAX_SAVE_BYTES);
     if (buffer.length < 256) {
       return apiError(
         422,
         "EPUB_FETCH_FAILED",
         "Downloaded file was unexpectedly empty."
+      );
+    }
+
+    if (!matchesFileSignature(buffer, contentType)) {
+      return apiError(
+        422,
+        "EPUB_FETCH_FAILED",
+        "Downloaded file contents did not match the expected media format. Use Direct Download instead."
       );
     }
   } catch (err) {
