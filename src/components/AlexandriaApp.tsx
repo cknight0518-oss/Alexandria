@@ -899,7 +899,7 @@ function AlexandriaWorkspace({
 
 export function AlexandriaApp() {
   return (
-    <SessionProvider>
+    <SessionProvider refetchInterval={5 * 60}>
       <AudioPlayerProvider>
         <CatalogProvider>
           <AlexandriaShell />

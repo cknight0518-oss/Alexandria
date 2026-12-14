@@ -1,11 +1,24 @@
+import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import type { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { isEmailAllowed } from "@/lib/allowlist";
 import { apiError, type ApiErrorBody } from "@/lib/api-error";
-import { refreshGoogleAccessToken } from "@/lib/google-token";
+import {
+  refreshGoogleAccessToken,
+  TOKEN_REFRESH_BUFFER_MS,
+} from "@/lib/google-token";
 
-const TOKEN_REFRESH_BUFFER_MS = 60_000;
+interface CachedAccessToken {
+  accessToken: string;
+  expiresAt: number;
+}
+
+const refreshedTokenCache = new Map<string, CachedAccessToken>();
+
+function hashRefreshToken(refreshToken: string): string {
+  return createHash("sha256").update(refreshToken).digest("hex");
+}
 
 export interface AuthorizedUser {
   email: string;
@@ -94,19 +107,33 @@ export async function requireAuthorizedUser(
       };
     }
 
-    try {
-      const refreshed = await refreshGoogleAccessToken(token.refreshToken);
-      accessToken = refreshed.accessToken;
-    } catch (err) {
-      console.error("[auth-guard] Token refresh failed:", err);
-      return {
-        ok: false,
-        response: apiError(
-          401,
-          "UNAUTHORIZED",
-          "Could not refresh your Google Drive token. Please sign in again."
-        ),
-      };
+    const cacheKey = hashRefreshToken(token.refreshToken);
+    const cached = refreshedTokenCache.get(cacheKey);
+    if (
+      cached &&
+      Date.now() < cached.expiresAt * 1000 - TOKEN_REFRESH_BUFFER_MS
+    ) {
+      accessToken = cached.accessToken;
+    } else {
+      try {
+        const refreshed = await refreshGoogleAccessToken(token.refreshToken);
+        accessToken = refreshed.accessToken;
+        refreshedTokenCache.set(cacheKey, {
+          accessToken: refreshed.accessToken,
+          expiresAt: refreshed.expiresAt,
+        });
+      } catch (err) {
+        refreshedTokenCache.delete(cacheKey);
+        console.error("[auth-guard] Token refresh failed:", err);
+        return {
+          ok: false,
+          response: apiError(
+            401,
+            "UNAUTHORIZED",
+            "Could not refresh your Google Drive token. Please sign in again."
+          ),
+        };
+      }
     }
   }
 
