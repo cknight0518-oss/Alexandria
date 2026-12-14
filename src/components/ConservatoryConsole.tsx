@@ -155,50 +155,55 @@ export function ConservatoryConsole({
 
   // On-demand cross-match: when viewing a Mutopia score, check for a matching public-domain recording
   useEffect(() => {
-    if (!selectedScore) {
-      setScoreMatchedRec(null);
-      setCheckingScoreRec(false);
-      return;
-    }
-
-    const cached = recMatchCacheRef.current.get(selectedScore.id);
-    if (cached !== undefined) {
-      setScoreMatchedRec(cached);
-      setCheckingScoreRec(false);
-      return;
-    }
-
-    // First check already-loaded recordings in memory
-    const inMemory = findMatchingRecordingForScore(selectedScore, recordings);
-    if (inMemory) {
-      recMatchCacheRef.current.set(selectedScore.id, inMemory);
-      setScoreMatchedRec(inMemory);
-      setCheckingScoreRec(false);
-      return;
-    }
-
     let active = true;
-    setCheckingScoreRec(true);
-    setScoreMatchedRec(null);
 
-    const searchQ = `${selectedScore.composerLast} ${selectedScore.title.split("(")[0].slice(0, 32)}`.trim();
-    fetch(
-      `/api/v2/music/recordings?q=${encodeURIComponent(searchQ)}&limit=8`,
-      { credentials: "same-origin" }
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: MusicRecordingsResponse | null) => {
-        if (!active) return;
-        const found = data?.recordings?.length
-          ? findMatchingRecordingForScore(selectedScore, data.recordings)
-          : null;
-        recMatchCacheRef.current.set(selectedScore.id, found);
-        setScoreMatchedRec(found);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setCheckingScoreRec(false);
-      });
+    queueMicrotask(() => {
+      if (!active) return;
+
+      if (!selectedScore) {
+        setScoreMatchedRec(null);
+        setCheckingScoreRec(false);
+        return;
+      }
+
+      const cached = recMatchCacheRef.current.get(selectedScore.id);
+      if (cached !== undefined) {
+        setScoreMatchedRec(cached);
+        setCheckingScoreRec(false);
+        return;
+      }
+
+      // First check already-loaded recordings in memory
+      const inMemory = findMatchingRecordingForScore(selectedScore, recordings);
+      if (inMemory) {
+        recMatchCacheRef.current.set(selectedScore.id, inMemory);
+        setScoreMatchedRec(inMemory);
+        setCheckingScoreRec(false);
+        return;
+      }
+
+      setCheckingScoreRec(true);
+      setScoreMatchedRec(null);
+
+      const searchQ = `${selectedScore.composerLast} ${selectedScore.title.split("(")[0].slice(0, 32)}`.trim();
+      fetch(
+        `/api/v2/music/recordings?q=${encodeURIComponent(searchQ)}&limit=8`,
+        { credentials: "same-origin" }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: MusicRecordingsResponse | null) => {
+          if (!active) return;
+          const found = data?.recordings?.length
+            ? findMatchingRecordingForScore(selectedScore, data.recordings)
+            : null;
+          recMatchCacheRef.current.set(selectedScore.id, found);
+          setScoreMatchedRec(found);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setCheckingScoreRec(false);
+        });
+    });
 
     return () => {
       active = false;

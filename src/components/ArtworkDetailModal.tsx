@@ -40,12 +40,13 @@ export function ArtworkDetailModal({
     origY: number;
   }>({ active: false, startX: 0, startY: 0, origX: 0, origY: 0 });
 
-  // Reset zoom/pan whenever switching artworks and listen for Escape key
-  useEffect(() => {
+  const [prevArtworkId, setPrevArtworkId] = useState(artwork?.id);
+  if (artwork?.id !== prevArtworkId) {
+    setPrevArtworkId(artwork?.id);
     setZoomIdx(0);
     setPan({ x: 0, y: 0 });
     setDriveStatus(null);
-  }, [artwork?.id]);
+  }
 
   useEffect(() => {
     if (!artwork) return;

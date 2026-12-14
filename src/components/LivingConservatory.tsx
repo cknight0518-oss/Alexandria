@@ -497,8 +497,10 @@ export function LivingConservatory({
   useEffect(() => {
     if (settledRoom === room) return;
 
-    setStreakAngle(0); // Horizontal motion streaks!
-    setStreakKey((k) => k + 1);
+    const rafId = requestAnimationFrame(() => {
+      setStreakAngle(0); // Horizontal motion streaks!
+      setStreakKey((k) => k + 1);
+    });
 
     if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     travelTimerRef.current = setTimeout(() => {
@@ -506,6 +508,7 @@ export function LivingConservatory({
     }, 1150);
 
     return () => {
+      cancelAnimationFrame(rafId);
       if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     };
   }, [room, settledRoom]);
@@ -514,22 +517,25 @@ export function LivingConservatory({
   useEffect(() => {
     if (zoomTrigger === 0) return;
 
-    setOffset((prev) => {
-      const far = CONSERVATORY_DIRECTIONS.filter(
-        (d) => Math.hypot(d.x - prev.x, d.y - prev.y) >= 560
-      );
-      const pool = far.length > 0 ? far : CONSERVATORY_DIRECTIONS;
-      const dir = pool[Math.floor(Math.random() * pool.length)];
-      setStreakAngle(dir.angle);
-      setStreakKey((k) => k + 1);
-      return { x: dir.x, y: dir.y };
+    const rafId = requestAnimationFrame(() => {
+      setOffset((prev) => {
+        const far = CONSERVATORY_DIRECTIONS.filter(
+          (d) => Math.hypot(d.x - prev.x, d.y - prev.y) >= 560
+        );
+        const pool = far.length > 0 ? far : CONSERVATORY_DIRECTIONS;
+        const dir = pool[Math.floor(Math.random() * pool.length)];
+        setStreakAngle(dir.angle);
+        setStreakKey((k) => k + 1);
+        return { x: dir.x, y: dir.y };
+      });
+      setZooming(true);
     });
 
-    setZooming(true);
     if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     zoomTimerRef.current = setTimeout(() => setZooming(false), 520);
 
     return () => {
+      cancelAnimationFrame(rafId);
       if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     };
   }, [zoomTrigger]);

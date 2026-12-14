@@ -111,9 +111,16 @@ export function SettingsModal({
   }, []);
 
   useEffect(() => {
-    if (open && pickerOpen) {
-      void loadFolders(currentParent.id);
-    }
+    if (!open || !pickerOpen) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        void loadFolders(currentParent.id);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [open, pickerOpen, currentParent.id, loadFolders]);
 
   if (!open) return null;

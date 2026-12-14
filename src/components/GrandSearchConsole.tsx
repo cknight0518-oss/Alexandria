@@ -73,12 +73,14 @@ export function GrandSearchConsole({
   );
 
   // Sync if launched with a new query from Lobby
-  useEffect(() => {
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
     if (initialQuery) {
       setInput(initialQuery);
       setActiveQuery(initialQuery);
     }
-  }, [initialQuery]);
+  }
 
   // Lazy-load Art & Mutopia static indexes in parallel once Grand Search opens
   useEffect(() => {
