@@ -197,7 +197,7 @@ export async function GET(request: NextRequest) {
     const isAbort = err instanceof Error && err.name === "AbortError";
     return apiError(
       isAbort ? 504 : 502,
-      "EPUB_FETCH_FAILED",
+      "UPSTREAM_FETCH_FAILED",
       isAbort
         ? "LibriVox search timed out. Please try again."
         : "Failed to reach LibriVox audiobook catalog."

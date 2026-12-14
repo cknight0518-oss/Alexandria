@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
     if (!upstream.ok) {
       return apiError(
         422,
-        "EPUB_FETCH_FAILED",
+        "UPSTREAM_FETCH_FAILED",
         `Upstream host returned HTTP ${upstream.status}. You can download this file directly in your browser instead.`
       );
     }
@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
     ) {
       return apiError(
         422,
-        "EPUB_FETCH_FAILED",
+        "UPSTREAM_FETCH_FAILED",
         "The museum host blocked automated server download. Use Direct Download to save it straight to your device."
       );
     }
@@ -202,7 +202,7 @@ export async function POST(request: NextRequest) {
     if (buffer.length < 256) {
       return apiError(
         422,
-        "EPUB_FETCH_FAILED",
+        "UPSTREAM_FETCH_FAILED",
         "Downloaded file was unexpectedly empty."
       );
     }
@@ -210,7 +210,7 @@ export async function POST(request: NextRequest) {
     if (!matchesFileSignature(buffer, contentType)) {
       return apiError(
         422,
-        "EPUB_FETCH_FAILED",
+        "UPSTREAM_FETCH_FAILED",
         "Downloaded file contents did not match the expected media format. Use Direct Download instead."
       );
     }
@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
     }
     return apiError(
       502,
-      "EPUB_FETCH_FAILED",
+      "UPSTREAM_FETCH_FAILED",
       "Could not fetch file from upstream archive. Try Direct Download instead."
     );
   } finally {

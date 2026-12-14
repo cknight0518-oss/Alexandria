@@ -203,12 +203,6 @@ function buildGutenbergCandidates(
   return Array.from(new Set(candidates));
 }
 
-/**
- * Fetches a verified EPUB binary from Standard Ebooks or Project Gutenberg.
- * - For Standard Ebooks: ensures ?source=download, verifies EPUB/ZIP integrity,
- *   and falls back to scraping the canonical book page if needed.
- * - For Project Gutenberg: tries primary URL + pglaf mirror + noimages fallback.
- */
 function isValidPdfBinary(
   buffer: Buffer,
   contentType: string | null
@@ -233,7 +227,14 @@ function isMutopiaPdfBook(book: DeliverBookInput): boolean {
   );
 }
 
-export async function fetchVerifiedEpub(
+/**
+ * Fetches a verified EPUB (Standard Ebooks / Project Gutenberg) or Mutopia PDF score.
+ * - For Standard Ebooks: ensures ?source=download, verifies EPUB/ZIP integrity,
+ *   and falls back to scraping the canonical book page if needed.
+ * - For Project Gutenberg: tries primary URL + pglaf mirror + noimages fallback.
+ * - For Mutopia: downloads and verifies the PDF binary.
+ */
+export async function fetchVerifiedDocument(
   book: DeliverBookInput,
   options?: { preferNoImages?: boolean }
 ): Promise<FetchedEpub> {
