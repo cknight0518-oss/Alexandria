@@ -14,8 +14,6 @@ import { GalleryConsole } from "@/components/GalleryConsole";
 import {
   GrandLobbyBackdrop,
   GrandLobbyConsole,
-  type LobbyDestinationWing,
-  type LobbyTransitionPhase,
 } from "@/components/GrandLobby";
 import { GrandSearchConsole } from "@/components/GrandSearchConsole";
 import { LibraryConsole } from "@/components/LibraryConsole";
@@ -36,9 +34,10 @@ import { MusicTastePicker } from "@/components/MusicTastePicker";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TastePicker } from "@/components/TastePicker";
 import { TomeRevealOverlay } from "@/components/TomeRevealOverlay";
-import { TopHud, type ActiveWing } from "@/components/TopHud";
+import { TopHud } from "@/components/TopHud";
+import { useSurpriseChoreography } from "@/hooks/useSurpriseChoreography";
+import { useWingTransition } from "@/hooks/useWingTransition";
 import { audioEngine } from "@/lib/audio-engine";
-import { pickSurpriseBook } from "@/lib/catalog-utils";
 import type { CatalogBook } from "@/types/catalog";
 import type { LibriVoxMatchMap } from "@/types/literature";
 import type { ArtTastes, MusicTastes, UserTastes } from "@/types/state";
@@ -131,33 +130,47 @@ function AlexandriaWorkspace({
   } = useLibraryState();
 
   const [audioEnabled, setAudioEnabled] = useState(true);
-  const [activeWing, setActiveWing] = useState<ActiveWing>("lobby");
-  const [lobbyTransition, setLobbyTransition] =
-    useState<LobbyTransitionPhase | null>(null);
-  const [wingTransitionKey, setWingTransitionKey] = useState(0);
   const [grandSearchQuery, setGrandSearchQuery] = useState("");
   const [floor, setFloor] = useState<ReadingRoomFloor>("curated");
   const [conservatoryRoom, setConservatoryRoom] =
     useState<ConservatoryRoom>("recordings");
   const [vistaMode, setVistaMode] = useState(false);
-  const [zoomTrigger, setZoomTrigger] = useState(0);
-  const [litResultCount, setLitResultCount] = useState<number | null>(null);
-  const [spotlightMode, setSpotlightMode] = useState(false);
-  const [surpriseBuilding, setSurpriseBuilding] = useState(false);
   const [editingTastes, setEditingTastes] = useState(false);
   const [editingArtTastes, setEditingArtTastes] = useState(false);
   const [editingMusicTastes, setEditingMusicTastes] = useState(false);
   const [savingTastes, setSavingTastes] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null);
-  const [revealBook, setRevealBook] = useState<CatalogBook | null>(null);
 
-  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const {
+    zoomTrigger,
+    litResultCount,
+    spotlightMode,
+    surpriseBuilding,
+    revealBook,
+    resetChoreography,
+    handleStartSearchSequence,
+    handleResetBookcase,
+    startWingSurprise,
+    endWingSurprise,
+    handleSurpriseMe,
+    handleRevealComplete,
+  } = useSurpriseChoreography({
+    books,
+    state,
+    onSelectBook: setSelectedBook,
+  });
 
-  const clearChoreographyTimers = useCallback(() => {
-    for (const t of timersRef.current) clearTimeout(t);
-    timersRef.current = [];
-  }, []);
+  const handleBeforeWingChange = useCallback(() => {
+    resetChoreography();
+    setVistaMode(false);
+    setSelectedBook(null);
+  }, [resetChoreography]);
+
+  const { activeWing, lobbyTransition, wingTransitionKey, handleChangeWing } =
+    useWingTransition({
+      onBeforeWingChange: handleBeforeWingChange,
+    });
 
   useEffect(() => {
     audioEngine.setEnabled(true);
@@ -175,10 +188,9 @@ function AlexandriaWorkspace({
     return () => {
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
-      clearChoreographyTimers();
       audioEngine.setEnabled(false);
     };
-  }, [clearChoreographyTimers]);
+  }, []);
 
   const handleToggleAudio = () => {
     const next = !audioEnabled;
@@ -189,101 +201,6 @@ function AlexandriaWorkspace({
     }
   };
 
-  // Search choreography: 0ms silky 60fps zoom -> 540ms spines illuminate
-  const handleStartSearchSequence = useCallback(
-    (resultCount: number) => {
-      clearChoreographyTimers();
-      setSpotlightMode(false);
-      setSurpriseBuilding(false);
-      setLitResultCount(null);
-      setZoomTrigger((n) => n + 1);
-
-      const t1 = setTimeout(() => {
-        setLitResultCount(resultCount);
-      }, 540);
-      timersRef.current.push(t1);
-    },
-    [clearChoreographyTimers]
-  );
-
-  const isRoomWing = (w: ActiveWing): w is LobbyDestinationWing =>
-    w === "literature" || w === "art" || w === "music";
-
-  const handleChangeWing = useCallback(
-    (nextWing: ActiveWing) => {
-      if (nextWing === activeWing && !lobbyTransition) return;
-      clearChoreographyTimers();
-      audioEngine.playWhoosh();
-      setVistaMode(false);
-      setSpotlightMode(false);
-      setSurpriseBuilding(false);
-      setLitResultCount(null);
-      setSelectedBook(null);
-
-      const prefersReduced =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (prefersReduced) {
-        setLobbyTransition(null);
-        setActiveWing(nextWing);
-        setWingTransitionKey((k) => k + 1);
-        return;
-      }
-
-      // Case 1: Wing A -> Wing B:
-      // Hide UI -> pull camera back out of Wing A into Grand Lobby -> immediately dive into Wing B!
-      if (isRoomWing(activeWing) && isRoomWing(nextWing)) {
-        setLobbyTransition({ mode: "pull_out", wing: activeWing });
-
-        const tDive = setTimeout(() => {
-          audioEngine.playWhoosh();
-          setLobbyTransition({ mode: "dive_in", wing: nextWing });
-        }, 520);
-
-        const tLand = setTimeout(() => {
-          setLobbyTransition(null);
-          setActiveWing(nextWing);
-          setWingTransitionKey((k) => k + 1);
-        }, 1040);
-
-        timersRef.current.push(tDive, tLand);
-        return;
-      }
-
-      // Case 2: Wing A -> Lobby (or Grand Search):
-      // Hide UI -> pull camera back out of Wing A into Grand Lobby!
-      if (isRoomWing(activeWing) && !isRoomWing(nextWing)) {
-        setLobbyTransition({ mode: "pull_out", wing: activeWing });
-        const tLand = setTimeout(() => {
-          setLobbyTransition(null);
-          setActiveWing(nextWing);
-          setWingTransitionKey((k) => k + 1);
-        }, 520);
-        timersRef.current.push(tLand);
-        return;
-      }
-
-      // Case 3: Lobby (or Grand Search) -> Wing B:
-      // Hide UI -> dive forward through Wing B's archway!
-      if (!isRoomWing(activeWing) && isRoomWing(nextWing)) {
-        setLobbyTransition({ mode: "dive_in", wing: nextWing });
-        const tLand = setTimeout(() => {
-          setLobbyTransition(null);
-          setActiveWing(nextWing);
-          setWingTransitionKey((k) => k + 1);
-        }, 520);
-        timersRef.current.push(tLand);
-        return;
-      }
-
-      setLobbyTransition(null);
-      setActiveWing(nextWing);
-      setWingTransitionKey((k) => k + 1);
-    },
-    [activeWing, lobbyTransition, clearChoreographyTimers]
-  );
-
   const handleGrandSearchFromLobby = useCallback(
     (q: string) => {
       setGrandSearchQuery(q);
@@ -292,37 +209,23 @@ function AlexandriaWorkspace({
     [handleChangeWing]
   );
 
-  const handleResetBookcase = useCallback(() => {
-    clearChoreographyTimers();
-    setSpotlightMode(false);
-    setSurpriseBuilding(false);
-    setLitResultCount(null);
-    setZoomTrigger((n) => n + 1);
-  }, [clearChoreographyTimers]);
-
   const handleChangeConservatoryRoom = useCallback(
     (nextRoom: ConservatoryRoom) => {
-      clearChoreographyTimers();
+      resetChoreography();
       audioEngine.playWhoosh();
-      setSpotlightMode(false);
-      setSurpriseBuilding(false);
-      setLitResultCount(null);
       setConservatoryRoom(nextRoom);
     },
-    [clearChoreographyTimers]
+    [resetChoreography]
   );
 
   const handleChangeFloor = useCallback(
     (nextFloor: ReadingRoomFloor) => {
-      clearChoreographyTimers();
+      resetChoreography();
       audioEngine.playWhoosh();
       setVistaMode(false);
-      setSpotlightMode(false);
-      setSurpriseBuilding(false);
-      setLitResultCount(null);
       setFloor(nextFloor);
     },
-    [clearChoreographyTimers]
+    [resetChoreography]
   );
 
   const handleSaveArtTastes = async (artTastes: ArtTastes) => {
@@ -371,55 +274,6 @@ function AlexandriaWorkspace({
       setSavingTastes(false);
     }
   };
-
-  // Surprise Me choreography:
-  // 0ms: hide foreground + silky 8-direction zoom
-  // 640ms: single hero book spine slowly & brightly illuminates on the shelf
-  // 1900ms: erupt into the Zelda-style Legendary Chest x10 Tome Reveal!
-  const handleSurpriseMe = useCallback(() => {
-    const pick = pickSurpriseBook(books, state);
-    if (!pick) return;
-
-    clearChoreographyTimers();
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (prefersReduced) {
-      setSelectedBook(pick);
-      return;
-    }
-
-    audioEngine.playWhoosh();
-    setSelectedBook(null);
-    setRevealBook(null);
-    setSpotlightMode(false);
-    setLitResultCount(null);
-    setSurpriseBuilding(true);
-    setZoomTrigger((n) => n + 1);
-
-    const tSpotlight = setTimeout(() => {
-      setSpotlightMode(true);
-    }, 640);
-
-    const tReveal = setTimeout(() => {
-      setRevealBook(pick);
-    }, 1900);
-
-    timersRef.current.push(tSpotlight, tReveal);
-  }, [books, state, clearChoreographyTimers]);
-
-  const handleRevealComplete = useCallback(
-    (book: CatalogBook) => {
-      clearChoreographyTimers();
-      setRevealBook(null);
-      setSpotlightMode(false);
-      setSurpriseBuilding(false);
-      setSelectedBook(book);
-    },
-    [clearChoreographyTimers]
-  );
 
   const hasSavedTastes = Boolean(
     state &&
@@ -670,23 +524,8 @@ function AlexandriaWorkspace({
               onStateUpdated={applyState}
               onOpenSettings={() => setSettingsOpen(true)}
               onStartSearchSequence={handleStartSearchSequence}
-              onStartMusicSurprise={() => {
-                clearChoreographyTimers();
-                audioEngine.playWhoosh();
-                setSpotlightMode(false);
-                setLitResultCount(null);
-                setSurpriseBuilding(true);
-                setZoomTrigger((n) => n + 1);
-                const tSpot = setTimeout(() => {
-                  setSpotlightMode(true);
-                }, 620);
-                timersRef.current.push(tSpot);
-              }}
-              onEndMusicSurprise={() => {
-                clearChoreographyTimers();
-                setSpotlightMode(false);
-                setSurpriseBuilding(false);
-              }}
+              onStartMusicSurprise={startWingSurprise}
+              onEndMusicSurprise={endWingSurprise}
               onResetConservatory={handleResetBookcase}
               onEditMusicTastes={() => {
                 audioEngine.playClick();
@@ -706,23 +545,8 @@ function AlexandriaWorkspace({
               state={state}
               onPatchState={patchState}
               onStartSearchSequence={handleStartSearchSequence}
-              onStartArtSurprise={() => {
-                clearChoreographyTimers();
-                audioEngine.playWhoosh();
-                setSpotlightMode(false);
-                setLitResultCount(null);
-                setSurpriseBuilding(true);
-                setZoomTrigger((n) => n + 1);
-                const tSpot = setTimeout(() => {
-                  setSpotlightMode(true);
-                }, 620);
-                timersRef.current.push(tSpot);
-              }}
-              onEndArtSurprise={() => {
-                clearChoreographyTimers();
-                setSpotlightMode(false);
-                setSurpriseBuilding(false);
-              }}
+              onStartArtSurprise={startWingSurprise}
+              onEndArtSurprise={endWingSurprise}
               onResetGallery={handleResetBookcase}
               onEditArtTastes={() => {
                 audioEngine.playClick();
