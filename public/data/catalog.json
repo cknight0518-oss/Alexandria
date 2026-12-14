@@ -1,7 +1,29 @@
 {
-  "updatedAt": "2026-12-11T18:54:23.432Z",
-  "count": 1552,
+  "updatedAt": "2026-12-14T23:53:00.371Z",
+  "count": 1553,
   "books": [
+    {
+      "slug": "nancy-prince/a-narrative-of-the-life-and-travels-of-mrs-nancy-prince",
+      "title": "A Narrative of the Life and Travels of Mrs. Nancy Prince",
+      "author": "Nancy Prince",
+      "description": "In this remarkable 1850 autobiography, free Black woman Nancy Prince records her journey from her native Boston to the Russian Imperial Court, and thence to missionary work in Jamaica and abolitionist advocacy in the United States. While in Russia, her narrative offers an eyewitness account of life in St. Petersburg, including the 1824 St. Petersburg flood and the Decembrist Revolt. During her missionary trips to Jamaica, she paints a vivid picture of the island’s post-emancipation culture and political situation. Finally, her return voyage to the United States give a harrowing glimpse of the perils of sea travel, especially for a Black woman facing the constant threat of enslavement along the Southern coast. Self-published in her own unvarnished style, this book captures Mrs. Prince’s personal observations of the mid-nineteenth-century world. Her distinct voice shines through, revealing a driven, enterprising woman who draws deep strength from her religious faith as she navigates a life constantly on the move.",
+      "subjects": [
+        "Autobiography",
+        "Nonfiction",
+        "Travel"
+      ],
+      "moods": [
+        "Swashbuckling",
+        "Epic History",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 17893,
+      "estimatedPages": 65,
+      "readingTimeMinutes": 72,
+      "coverUrl": "https://standardebooks.org/images/covers/nancy-prince_a-narrative-of-the-life-and-travels-of-mrs-nancy-prince/2b6d895d593f62690fd99341f034f474c309a33b/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/nancy-prince/a-narrative-of-the-life-and-travels-of-mrs-nancy-prince/downloads/nancy-prince_a-narrative-of-the-life-and-travels-of-mrs-nancy-prince.epub?source=download",
+      "publishedAt": "2026-12-14"
+    },
     {
       "slug": "sutton-e-griggs/overshadowed",
       "title": "Overshadowed",
