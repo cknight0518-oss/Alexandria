@@ -23,6 +23,13 @@ function handleDriveError(err: unknown) {
       "Your Google Drive authorization expired. Please sign in again."
     );
   }
+  if (err instanceof DriveApiError && err.status === 409) {
+    return apiError(
+      409,
+      "CONFLICT",
+      "Your library was updated elsewhere. Please try again."
+    );
+  }
   console.error("[api/v1/state] Drive sync error:", err);
   return apiError(
     502,

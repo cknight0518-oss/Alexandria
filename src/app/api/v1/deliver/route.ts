@@ -189,18 +189,22 @@ export async function POST(request: NextRequest) {
             });
             uploadedIds.set(item.book.slug, upload.fileId);
           }
-          await mutateLibraryState(accessToken, (current) => {
-            const next = structuredClone(current);
-            for (const item of fetched) {
-              const driveFileId = uploadedIds.get(item.book.slug);
-              next.sent[item.book.slug] = {
-                sentAt,
-                destinations: ["drive"],
-                ...(driveFileId ? { driveFileId } : {}),
-              };
-            }
-            return next;
-          });
+          await mutateLibraryState(
+            accessToken,
+            (current) => {
+              const next = structuredClone(current);
+              for (const item of fetched) {
+                const driveFileId = uploadedIds.get(item.book.slug);
+                next.sent[item.book.slug] = {
+                  sentAt,
+                  destinations: ["drive"],
+                  ...(driveFileId ? { driveFileId } : {}),
+                };
+              }
+              return next;
+            },
+            { maxAttempts: 5 }
+          );
         } catch (err) {
           console.error(
             "[api/v1/deliver] Drive upload failed during oversized fallback:",
@@ -280,28 +284,32 @@ export async function POST(request: NextRequest) {
 
   let updatedState: LibraryState;
   try {
-    const updated = await mutateLibraryState(accessToken, (current) => {
-      const next = structuredClone(current);
-      if (cacheBooksSubfolder && !next.wingFolders?.books) {
-        next.wingFolders = {
-          ...(next.wingFolders ?? {}),
-          books: {
-            id: cacheBooksSubfolder.id,
-            name: cacheBooksSubfolder.name,
-            isCustom: false,
-          },
-        };
-      }
-      for (const item of fetched) {
-        const driveFileId = driveFileIds.get(item.book.slug);
-        next.sent[item.book.slug] = {
-          sentAt,
-          destinations,
-          ...(driveFileId ? { driveFileId } : {}),
-        };
-      }
-      return next;
-    });
+    const updated = await mutateLibraryState(
+      accessToken,
+      (current) => {
+        const next = structuredClone(current);
+        if (cacheBooksSubfolder && !next.wingFolders?.books) {
+          next.wingFolders = {
+            ...(next.wingFolders ?? {}),
+            books: {
+              id: cacheBooksSubfolder.id,
+              name: cacheBooksSubfolder.name,
+              isCustom: false,
+            },
+          };
+        }
+        for (const item of fetched) {
+          const driveFileId = driveFileIds.get(item.book.slug);
+          next.sent[item.book.slug] = {
+            sentAt,
+            destinations,
+            ...(driveFileId ? { driveFileId } : {}),
+          };
+        }
+        return next;
+      },
+      { maxAttempts: 5 }
+    );
     updatedState = updated.state;
   } catch (err) {
     console.error("[api/v1/deliver] Failed to persist sent state:", err);

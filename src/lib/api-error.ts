@@ -12,7 +12,8 @@ export type ApiErrorCode =
   | "DRIVE_SYNC_FAILED"
   | "DRIVE_SCOPE_REQUIRED"
   | "MAIL_DELIVERY_FAILED"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "CONFLICT";
 
 export interface ApiErrorBody {
   error: {
