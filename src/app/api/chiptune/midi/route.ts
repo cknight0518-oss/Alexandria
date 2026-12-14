@@ -90,8 +90,11 @@ export async function GET(req: NextRequest) {
         { status: 422 }
       );
     }
-    const msg = err instanceof Error ? err.message : "Failed to fetch MIDI";
-    return NextResponse.json({ error: msg }, { status: 502 });
+    console.error("[api/chiptune/midi] Failed to fetch MIDI:", err);
+    return NextResponse.json(
+      { error: "Failed to fetch MIDI file." },
+      { status: 502 }
+    );
   } finally {
     clearTimeout(timer);
   }
