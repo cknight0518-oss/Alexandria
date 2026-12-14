@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
     subPath,
     mimeType: requestedMime,
   } = parsed.data;
-  const { accessToken } = auth.user;
+  const { accessToken, email: userEmail } = auth.user;
 
   // 1. Fetch remote public-domain media
   const controller = new AbortController();
@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
   let shouldCacheFolder = false;
 
   try {
-    const handle = await readLibraryState(accessToken);
+    const handle = await readLibraryState(accessToken, { userEmail });
     const resolved = await resolveWingDriveFolder({
       accessToken,
       state: handle.state,
@@ -276,18 +276,22 @@ export async function POST(request: NextRequest) {
     });
 
     if (shouldCacheFolder) {
-      await mutateLibraryState(accessToken, (current) => {
-        const next = structuredClone(current);
-        next.wingFolders = {
-          ...(next.wingFolders ?? {}),
-          [wing]: {
-            id: targetFolderId,
-            name: targetFolderName,
-            isCustom: false,
-          },
-        };
-        return next;
-      }).catch(() => {});
+      await mutateLibraryState(
+        accessToken,
+        (current) => {
+          const next = structuredClone(current);
+          next.wingFolders = {
+            ...(next.wingFolders ?? {}),
+            [wing]: {
+              id: targetFolderId,
+              name: targetFolderName,
+              isCustom: false,
+            },
+          };
+          return next;
+        },
+        { userEmail }
+      ).catch(() => {});
     }
 
     return NextResponse.json(

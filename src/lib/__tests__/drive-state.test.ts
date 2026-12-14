@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DriveApiError, mutateLibraryState } from "@/lib/drive-state";
+import {
+  DriveApiError,
+  clearStateFileCache,
+  mutateLibraryState,
+  readLibraryState,
+} from "@/lib/drive-state";
 import { DEFAULT_LIBRARY_STATE } from "@/types/state";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -13,6 +18,7 @@ describe("mutateLibraryState", () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
+    clearStateFileCache();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -146,5 +152,143 @@ describe("mutateLibraryState", () => {
     expect(tracker.getPatchCount()).toBe(1);
     expect(result.state.rev).toBe(5);
     expect(result.state.tbr).toEqual(["pride-and-prejudice"]);
+  });
+
+  it("caches state file ID per userEmail and fetches metadata + media in parallel on hit (2.1)", async () => {
+    let listCalls = 0;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/drive/v3/files?")) {
+        listCalls++;
+        if (url.includes("application%2Fvnd.google-apps.folder")) {
+          return jsonResponse({
+            files: [{ id: "root-id", name: "Alexandria" }],
+          });
+        }
+        return jsonResponse({
+          files: [
+            {
+              id: "state-id",
+              name: "library-state.json",
+              modifiedTime: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        });
+      }
+      if (url.includes("/files/state-id?fields=modifiedTime,trashed")) {
+        return jsonResponse({
+          modifiedTime: "2026-01-01T00:05:00.000Z",
+          trashed: false,
+        });
+      }
+      if (url.includes("/files/state-id?alt=media")) {
+        return jsonResponse({ ...DEFAULT_LIBRARY_STATE, rev: 7 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const first = await readLibraryState("token", {
+      userEmail: "reader@example.com",
+    });
+    expect(first.state.rev).toBe(7);
+    expect(listCalls).toBe(2);
+
+    const second = await readLibraryState("token", {
+      userEmail: "reader@example.com",
+    });
+    expect(second.state.rev).toBe(7);
+    expect(second.modifiedTime).toBe("2026-01-01T00:05:00.000Z");
+    expect(listCalls).toBe(2); // No additional list queries on cache hit
+  });
+
+  it("invalidates cache and re-resolves when cached state file is trashed (2.1)", async () => {
+    let trashedOld = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/drive/v3/files?")) {
+        if (url.includes("application%2Fvnd.google-apps.folder")) {
+          return jsonResponse({
+            files: [{ id: "root-id", name: "Alexandria" }],
+          });
+        }
+        return jsonResponse({
+          files: [
+            {
+              id: trashedOld ? "new-state-id" : "old-state-id",
+              name: "library-state.json",
+              modifiedTime: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        });
+      }
+      if (url.includes("/files/old-state-id?fields=modifiedTime,trashed")) {
+        return jsonResponse({
+          modifiedTime: "2026-01-01T00:00:00.000Z",
+          trashed: true,
+        });
+      }
+      if (url.includes("/files/old-state-id?alt=media")) {
+        return jsonResponse({ ...DEFAULT_LIBRARY_STATE, rev: 1 });
+      }
+      if (url.includes("/files/new-state-id?alt=media")) {
+        return jsonResponse({ ...DEFAULT_LIBRARY_STATE, rev: 2 });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    const first = await readLibraryState("token", {
+      userEmail: "reader@example.com",
+    });
+    expect(first.fileId).toBe("old-state-id");
+
+    trashedOld = true;
+    const second = await readLibraryState("token", {
+      userEmail: "reader@example.com",
+    });
+    expect(second.fileId).toBe("new-state-id");
+    expect(second.state.rev).toBe(2);
+  });
+
+  it("does not create /Alexandria folder when reading a legacy /Standard Ebooks state file (2.1)", async () => {
+    let postCalls = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "POST") {
+        postCalls++;
+        throw new Error("Should not create folder for legacy user");
+      }
+      if (url.includes("Alexandria")) {
+        return jsonResponse({ files: [] });
+      }
+      if (url.includes("Standard+Ebooks")) {
+        return jsonResponse({
+          files: [{ id: "legacy-folder", name: "Standard Ebooks" }],
+        });
+      }
+      if (url.includes("library-state.json")) {
+        return jsonResponse({
+          files: [
+            {
+              id: "legacy-state-file",
+              name: "library-state.json",
+              modifiedTime: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        });
+      }
+      if (url.includes("/files/legacy-state-file?alt=media")) {
+        return jsonResponse({ ...DEFAULT_LIBRARY_STATE, rev: 3 });
+      }
+      throw new Error(`Unexpected URL: ${method} ${url}`);
+    });
+
+    const handle = await readLibraryState("token", {
+      userEmail: "legacy@example.com",
+    });
+    expect(handle.folderId).toBe("legacy-folder");
+    expect(handle.fileId).toBe("legacy-state-file");
+    expect(handle.state.rev).toBe(3);
+    expect(postCalls).toBe(0);
   });
 });

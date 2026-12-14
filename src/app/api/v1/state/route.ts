@@ -45,7 +45,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { state } = await readLibraryState(auth.user.accessToken);
+    const { state } = await readLibraryState(auth.user.accessToken, {
+      userEmail: auth.user.email,
+    });
     const payload: StateGetResponse = {
       state,
       senderAddress: process.env.SMTP_USER ?? "",
@@ -237,7 +239,8 @@ export async function PATCH(request: NextRequest) {
         }
 
         return next;
-      }
+      },
+      { userEmail: auth.user.email }
     );
 
     const payload: StatePatchResponse = { state };
