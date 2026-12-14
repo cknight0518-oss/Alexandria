@@ -5,6 +5,10 @@ import { ArtRevealOverlay } from "@/components/ArtRevealOverlay";
 import { ArtworkDetailModal } from "@/components/ArtworkDetailModal";
 import { audioEngine } from "@/lib/audio-engine";
 import {
+  getCachedStaticJson,
+  loadStaticJsonOnce,
+} from "@/lib/client/static-data";
+import {
   ART_MEDIUM_CATEGORIES,
   ART_MOVEMENTS,
   ART_SUBJECTS,
@@ -14,28 +18,7 @@ import {
 } from "@/types/art";
 import type { LibraryState, PatchStateInput } from "@/types/state";
 
-let cachedHighlights: ArtHighlightsCatalog | null = null;
-let inFlightHighlights: Promise<ArtHighlightsCatalog> | null = null;
-
-async function loadArtHighlightsOnce(): Promise<ArtHighlightsCatalog> {
-  if (cachedHighlights) return cachedHighlights;
-  if (!inFlightHighlights) {
-    inFlightHighlights = fetch("/data/art-highlights.json", {
-      method: "GET",
-      cache: "default",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as ArtHighlightsCatalog;
-        cachedHighlights = data;
-        return data;
-      })
-      .finally(() => {
-        inFlightHighlights = null;
-      });
-  }
-  return inFlightHighlights;
-}
+const ART_HIGHLIGHTS_PATH = "/data/art-highlights.json";
 
 type GalleryMode = "highlights" | "live" | "saved";
 
@@ -60,10 +43,14 @@ export function GalleryConsole({
   onResetGallery,
   onEditArtTastes,
 }: GalleryConsoleProps) {
+  const initialHighlights =
+    getCachedStaticJson<ArtHighlightsCatalog>(ART_HIGHLIGHTS_PATH);
   const [highlights, setHighlights] = useState<ArtworkItem[]>(
-    cachedHighlights?.artworks ?? []
+    initialHighlights?.artworks ?? []
   );
-  const [loadingHighlights, setLoadingHighlights] = useState(!cachedHighlights);
+  const [loadingHighlights, setLoadingHighlights] = useState(
+    !initialHighlights
+  );
   const [mode, setMode] = useState<GalleryMode>("highlights");
 
   const [query, setQuery] = useState("");
@@ -91,9 +78,9 @@ export function GalleryConsole({
 
   // Lazy-load art-highlights.json only when entering The Gallery
   useEffect(() => {
-    if (cachedHighlights) return;
+    if (getCachedStaticJson<ArtHighlightsCatalog>(ART_HIGHLIGHTS_PATH)) return;
     let active = true;
-    loadArtHighlightsOnce()
+    loadStaticJsonOnce<ArtHighlightsCatalog>(ART_HIGHLIGHTS_PATH)
       .then((cat) => {
         if (!active) return;
         setHighlights(cat.artworks);

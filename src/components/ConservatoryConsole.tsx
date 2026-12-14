@@ -8,6 +8,10 @@ import { MusicRevealOverlay } from "@/components/MusicRevealOverlay";
 import { audioEngine } from "@/lib/audio-engine";
 import { deliverItems } from "@/lib/client/deliver";
 import {
+  getCachedStaticJson,
+  loadStaticJsonOnce,
+} from "@/lib/client/static-data";
+import {
   findMatchingRecordingForScore,
   findMatchingScoreForRecording,
 } from "@/lib/music-match";
@@ -21,28 +25,7 @@ import {
 } from "@/types/music";
 import type { LibraryState, PatchStateInput } from "@/types/state";
 
-let cachedMutopia: MutopiaCatalog | null = null;
-let inFlightMutopia: Promise<MutopiaCatalog> | null = null;
-
-async function loadMutopiaOnce(): Promise<MutopiaCatalog> {
-  if (cachedMutopia) return cachedMutopia;
-  if (!inFlightMutopia) {
-    inFlightMutopia = fetch("/data/mutopia-catalog.json", {
-      method: "GET",
-      cache: "default",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as MutopiaCatalog;
-        cachedMutopia = data;
-        return data;
-      })
-      .finally(() => {
-        inFlightMutopia = null;
-      });
-  }
-  return inFlightMutopia;
-}
+const MUTOPIA_CATALOG_PATH = "/data/mutopia-catalog.json";
 
 const QUICK_COMPOSERS = [
   "Chopin",
@@ -87,10 +70,12 @@ export function ConservatoryConsole({
 }: ConservatoryConsoleProps) {
   const { playTrack, currentTrack, isPlaying } = useAudioPlayer();
   const tab = room;
+  const initialMutopia =
+    getCachedStaticJson<MutopiaCatalog>(MUTOPIA_CATALOG_PATH);
   const [scores, setScores] = useState<MutopiaScore[]>(
-    cachedMutopia?.scores ?? []
+    initialMutopia?.scores ?? []
   );
-  const [loadingScores, setLoadingScores] = useState(!cachedMutopia);
+  const [loadingScores, setLoadingScores] = useState(!initialMutopia);
 
   const [query, setQuery] = useState("");
   const [selectedInstrument, setSelectedInstrument] = useState("");
@@ -125,9 +110,9 @@ export function ConservatoryConsole({
 
   // Lazy-load mutopia-catalog.json on entering The Conservatory
   useEffect(() => {
-    if (cachedMutopia) return;
+    if (getCachedStaticJson<MutopiaCatalog>(MUTOPIA_CATALOG_PATH)) return;
     let active = true;
-    loadMutopiaOnce()
+    loadStaticJsonOnce<MutopiaCatalog>(MUTOPIA_CATALOG_PATH)
       .then((cat) => {
         if (!active) return;
         setScores(cat.scores);

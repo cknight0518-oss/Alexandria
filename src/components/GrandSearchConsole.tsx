@@ -6,6 +6,7 @@ import { ArtworkDetailModal } from "@/components/ArtworkDetailModal";
 import { useAudioPlayer } from "@/components/AudioPlayerProvider";
 import { ProceduralBookCover } from "@/components/ProceduralBookCover";
 import { audioEngine } from "@/lib/audio-engine";
+import { loadStaticJsonOnce } from "@/lib/client/static-data";
 import { getCoverProxyUrl } from "@/lib/catalog-utils";
 import type {
   ArtHighlightsCatalog,
@@ -86,12 +87,12 @@ export function GrandSearchConsole({
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch("/data/art-highlights.json", { cache: "default" })
-        .then((r) => (r.ok ? (r.json() as Promise<ArtHighlightsCatalog>) : null))
-        .catch(() => null),
-      fetch("/data/mutopia-catalog.json", { cache: "default" })
-        .then((r) => (r.ok ? (r.json() as Promise<MutopiaCatalog>) : null))
-        .catch(() => null),
+      loadStaticJsonOnce<ArtHighlightsCatalog>("/data/art-highlights.json").catch(
+        () => null
+      ),
+      loadStaticJsonOnce<MutopiaCatalog>("/data/mutopia-catalog.json").catch(
+        () => null
+      ),
     ]).then(([artData, mutopiaData]) => {
       if (!active) return;
       if (artData?.artworks) setArtCatalog(artData.artworks);

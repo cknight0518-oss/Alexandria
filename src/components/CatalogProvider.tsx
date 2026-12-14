@@ -12,6 +12,10 @@ import {
   deriveCatalogFacets,
   type CatalogFacets,
 } from "@/lib/catalog-utils";
+import {
+  getCachedStaticJson,
+  loadStaticJsonOnce,
+} from "@/lib/client/static-data";
 import type { CatalogBook, CatalogData } from "@/types/catalog";
 import type { LibriVoxMatchMap } from "@/types/literature";
 
@@ -26,71 +30,36 @@ interface CatalogContextValue {
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
 
-let inFlightCatalog: Promise<CatalogData> | null = null;
-let cachedCatalog: CatalogData | null = null;
-let inFlightLibriVox: Promise<LibriVoxMatchMap> | null = null;
-let cachedLibriVox: LibriVoxMatchMap | null = null;
-
-async function loadLibriVoxMatchesOnce(): Promise<LibriVoxMatchMap> {
-  if (cachedLibriVox) return cachedLibriVox;
-  if (!inFlightLibriVox) {
-    inFlightLibriVox = fetch("/data/librivox-matches.json", {
-      method: "GET",
-      cache: "default",
-    })
-      .then(async (res) => {
-        if (!res.ok) return {};
-        const data = (await res.json()) as LibriVoxMatchMap;
-        cachedLibriVox = data;
-        return data;
-      })
-      .catch(() => ({}))
-      .finally(() => {
-        inFlightLibriVox = null;
-      });
-  }
-  return inFlightLibriVox;
-}
-
-async function loadCatalogOnce(): Promise<CatalogData> {
-  if (cachedCatalog) return cachedCatalog;
-  if (!inFlightCatalog) {
-    inFlightCatalog = fetch("/data/catalog.json", {
-      method: "GET",
-      cache: "default",
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`Failed to fetch catalog (HTTP ${res.status})`);
-        }
-        const data = (await res.json()) as CatalogData;
-        cachedCatalog = data;
-        return data;
-      })
-      .finally(() => {
-        inFlightCatalog = null;
-      });
-  }
-  return inFlightCatalog;
-}
+const CATALOG_PATH = "/data/catalog.json";
+const LIBRIVOX_MATCHES_PATH = "/data/librivox-matches.json";
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<CatalogData | null>(cachedCatalog);
-  const [librivoxMatches, setLibriVoxMatches] = useState<LibriVoxMatchMap>(
-    cachedLibriVox ?? {}
+  const initialCatalog = getCachedStaticJson<CatalogData>(CATALOG_PATH);
+  const initialLibriVox = getCachedStaticJson<LibriVoxMatchMap>(
+    LIBRIVOX_MATCHES_PATH
   );
-  const [loading, setLoading] = useState<boolean>(!cachedCatalog);
+  const [data, setData] = useState<CatalogData | null>(initialCatalog);
+  const [librivoxMatches, setLibriVoxMatches] = useState<LibriVoxMatchMap>(
+    initialLibriVox ?? {}
+  );
+  const [loading, setLoading] = useState<boolean>(!initialCatalog);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    if (!cachedLibriVox) {
-      void loadLibriVoxMatchesOnce().then((matches) => {
-        if (active) setLibriVoxMatches(matches);
-      });
+    if (!getCachedStaticJson<LibriVoxMatchMap>(LIBRIVOX_MATCHES_PATH)) {
+      void loadStaticJsonOnce<LibriVoxMatchMap>(LIBRIVOX_MATCHES_PATH)
+        .catch(() => ({}) as LibriVoxMatchMap)
+        .then((matches) => {
+          if (active) setLibriVoxMatches(matches);
+        });
     }
-    if (cachedCatalog) return () => { active = false; };
-    loadCatalogOnce()
+    if (getCachedStaticJson<CatalogData>(CATALOG_PATH)) {
+      return () => {
+        active = false;
+      };
+    }
+    loadStaticJsonOnce<CatalogData>(CATALOG_PATH)
       .then((catalog) => {
         if (!active) return;
         setData(catalog);
