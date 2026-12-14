@@ -148,4 +148,64 @@ describe("POST /api/v1/deliver", () => {
     });
     expect(body.state.sent[sampleBook.slug].driveFileId).toBeUndefined();
   });
+
+  it("returns 413 with updated state and cached Books folder when oversized fallback succeeds (1.4)", async () => {
+    const oversizedBuffer = Buffer.alloc(19 * 1024 * 1024, 0x50);
+    mockFetchVerifiedEpub.mockResolvedValue({
+      book: sampleBook,
+      filename: "Jane Austen - Pride and Prejudice.epub",
+      buffer: oversizedBuffer,
+    });
+    mockUploadEpubToDrive.mockResolvedValue({ fileId: "drive-file-99" });
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: true,
+        saveToDrive: true,
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(413);
+    expect(body.error.code).toBe("ATTACHMENT_TOO_LARGE");
+    expect(body.error.message).toContain("Saved to your Google Drive");
+    expect(mockSendEpubsToKindle).not.toHaveBeenCalled();
+    expect(body.state).toBeDefined();
+    expect(body.state.sent[sampleBook.slug]).toMatchObject({
+      destinations: ["drive"],
+      driveFileId: "drive-file-99",
+    });
+    expect(body.state.wingFolders?.books).toEqual({
+      id: "books-folder-id",
+      name: "Books",
+      isCustom: false,
+    });
+  });
+
+  it("reports Drive failure accurately in 413 when oversized fallback upload fails (1.4)", async () => {
+    const oversizedBuffer = Buffer.alloc(19 * 1024 * 1024, 0x50);
+    mockFetchVerifiedEpub.mockResolvedValue({
+      book: sampleBook,
+      filename: "Jane Austen - Pride and Prejudice.epub",
+      buffer: oversizedBuffer,
+    });
+    mockUploadEpubToDrive.mockRejectedValue(new Error("Quota exceeded"));
+
+    const res = await POST(
+      makeRequest({
+        books: [sampleBook],
+        sendToKindle: true,
+        saveToDrive: true,
+      })
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(413);
+    expect(body.error.code).toBe("ATTACHMENT_TOO_LARGE");
+    expect(body.error.message).toContain("also failed");
+    expect(body.error.message).not.toContain("Saved to your Google Drive");
+    expect(body.state).toBeUndefined();
+    expect(mockMutateLibraryState).not.toHaveBeenCalled();
+  });
 });

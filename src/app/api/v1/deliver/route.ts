@@ -210,6 +210,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (totalBytes > MAX_RAW_ATTACHMENT_BYTES) {
+      let fallbackSaved = false;
+      let fallbackState: LibraryState | undefined;
+
       if (saveToDrive) {
         try {
           const sentAt = new Date().toISOString();
@@ -223,22 +226,24 @@ export async function POST(request: NextRequest) {
             });
             uploadedIds.set(item.book.slug, upload.fileId);
           }
-          await mutateLibraryState(
+          fallbackSaved = true;
+
+          const destinationsBySlug = new Map<string, DeliveryDestination[]>(
+            fetched.map((item) => [item.book.slug, ["drive"]])
+          );
+          const updated = await mutateLibraryState(
             accessToken,
-            (current) => {
-              const next = structuredClone(current);
-              for (const item of fetched) {
-                const driveFileId = uploadedIds.get(item.book.slug);
-                next.sent[item.book.slug] = {
-                  sentAt,
-                  destinations: ["drive"],
-                  ...(driveFileId ? { driveFileId } : {}),
-                };
-              }
-              return next;
-            },
+            (current) =>
+              applyDeliveryToState(current, {
+                fetched,
+                destinationsBySlug,
+                driveFileIds: uploadedIds,
+                sentAt,
+                cacheBooksSubfolder,
+              }),
             { maxAttempts: 5 }
           );
+          fallbackState = updated.state;
         } catch (err) {
           console.error(
             "[api/v1/deliver] Drive upload failed during oversized fallback:",
@@ -248,12 +253,18 @@ export async function POST(request: NextRequest) {
       }
 
       const totalMb = (totalBytes / (1024 * 1024)).toFixed(1);
+      const message = saveToDrive
+        ? fallbackSaved
+          ? `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Saved to your Google Drive /${targetDriveFolderLabel} folder instead.`
+          : `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit, and saving to your Google Drive /${targetDriveFolderLabel} folder also failed.`
+        : `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Try sending fewer books at once or saving to Google Drive.`;
+
       return apiError(
         413,
         "ATTACHMENT_TOO_LARGE",
-        saveToDrive
-          ? `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Saved to your Google Drive /${targetDriveFolderLabel} folder instead.`
-          : `Combined EPUB size (${totalMb} MB) exceeds Gmail's 18 MB raw attachment limit. Try sending fewer books at once or saving to Google Drive.`
+        message,
+        undefined,
+        fallbackState ? { state: fallbackState } : undefined
       );
     }
 
