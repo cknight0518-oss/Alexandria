@@ -540,14 +540,19 @@ export async function writeLibraryStateFile(
 }
 
 /**
- * Revision-checked read-mutate-write against the user's `library-state.json` on Drive.
- * Verifies modifiedTime before committing and retries once if a concurrent write occurred.
+ * Optimistic read-mutate-write against the user's `library-state.json` on Drive.
+ * Re-checks `modifiedTime` right before committing and retries on mismatch up to
+ * `maxAttempts`. Because Drive has no conditional PATCH, this reduces the race
+ * window between concurrent writers but does not eliminate it completely.
  */
 export async function mutateLibraryState(
   accessToken: string,
-  mutator: (current: LibraryState) => LibraryState
+  mutator: (current: LibraryState) => LibraryState,
+  options?: { maxAttempts?: number }
 ): Promise<LibraryStateHandle> {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const maxAttempts = Math.max(1, options?.maxAttempts ?? 3);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const handle = await readLibraryState(accessToken);
     const mutated = normalizeLibraryState(
       mutator(structuredClone(handle.state))
@@ -559,7 +564,7 @@ export async function mutateLibraryState(
         accessToken,
         handle.fileId
       );
-      if (latestModified && latestModified !== handle.modifiedTime && attempt === 0) {
+      if (latestModified && latestModified !== handle.modifiedTime) {
         continue;
       }
     }

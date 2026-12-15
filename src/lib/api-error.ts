@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { ZodError } from "zod";
+import type { LibraryState } from "@/types/state";
 
 export type ApiErrorCode =
   | "UNAUTHORIZED"
@@ -11,7 +12,8 @@ export type ApiErrorCode =
   | "DRIVE_SYNC_FAILED"
   | "DRIVE_SCOPE_REQUIRED"
   | "MAIL_DELIVERY_FAILED"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "CONFLICT";
 
 export interface ApiErrorBody {
   error: {
@@ -19,13 +21,15 @@ export interface ApiErrorBody {
     message: string;
     details?: Record<string, string[]>;
   };
+  state?: LibraryState;
 }
 
 export function apiError(
   status: number,
   code: ApiErrorCode,
   message: string,
-  details?: Record<string, string[]>
+  details?: Record<string, string[]>,
+  extra?: { state?: LibraryState }
 ): NextResponse<ApiErrorBody> {
   return NextResponse.json(
     {
@@ -34,6 +38,7 @@ export function apiError(
         message,
         ...(details && Object.keys(details).length > 0 ? { details } : {}),
       },
+      ...(extra?.state ? { state: extra.state } : {}),
     },
     { status }
   );
