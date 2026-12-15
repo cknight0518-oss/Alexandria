@@ -10,7 +10,7 @@ import {
 import { uploadEpubToDrive } from "@/lib/drive-upload";
 import {
   EpubFetchError,
-  fetchVerifiedEpub,
+  fetchVerifiedDocument,
   type FetchedEpub,
 } from "@/lib/epub-fetch";
 import { MailDeliveryError, sendEpubsToKindle } from "@/lib/mailer";
@@ -98,13 +98,13 @@ export async function POST(request: NextRequest) {
   }
 
   const { books, sendToKindle, saveToDrive } = parsed.data;
-  const { accessToken } = auth.user;
+  const { accessToken, email: userEmail } = auth.user;
 
   // 1. Load User State & Persistent Rate Limit
   let initialState: LibraryState;
   let folderId: string;
   try {
-    const handle = await readLibraryState(accessToken);
+    const handle = await readLibraryState(accessToken, { userEmail });
     initialState = handle.state;
     folderId = handle.folderId;
   } catch (err) {
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
   const fetched: FetchedEpub[] = [];
   for (const book of books) {
     try {
-      const epub = await fetchVerifiedEpub(book);
+      const epub = await fetchVerifiedDocument(book);
       fetched.push(epub);
     } catch (err) {
       const message =
@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
         const item = fetched[i];
         if (item.book.slug.startsWith("gutenberg:") || item.book.fallbackEpubUrl) {
           try {
-            const lighter = await fetchVerifiedEpub(item.book, {
+            const lighter = await fetchVerifiedDocument(item.book, {
               preferNoImages: true,
             });
             if (lighter.buffer.length < item.buffer.length) {
@@ -245,7 +245,7 @@ export async function POST(request: NextRequest) {
                 sentAt,
                 cacheBooksSubfolder,
               }),
-            { maxAttempts: 5 }
+            { maxAttempts: 5, userEmail }
           );
           fallbackState = updated.state;
         } catch (err) {
@@ -329,7 +329,7 @@ export async function POST(request: NextRequest) {
                 sentAt: partialSentAt,
                 cacheBooksSubfolder,
               }),
-            { maxAttempts: 5 }
+            { maxAttempts: 5, userEmail }
           );
           return apiError(
             502,

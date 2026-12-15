@@ -5,14 +5,18 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import {
+  createLibraryStateController,
+  type LibraryStateController,
+} from "@/lib/client/state-controller";
 import type {
   LibraryState,
   PatchStateInput,
   StateGetResponse,
-  StatePatchResponse,
 } from "@/types/state";
 
 export type LibraryStateStatus =
@@ -123,20 +127,36 @@ export function LibraryStateProvider({
   const [senderAddress, setSenderAddress] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
+  const controllerRef = useRef<LibraryStateController | null>(null);
+  const getController = useCallback((): LibraryStateController => {
+    if (!controllerRef.current) {
+      controllerRef.current = createLibraryStateController({
+        onStateApplied: (nextState) => {
+          setState(nextState);
+          setStatus("ready");
+          setError(null);
+        },
+      });
+    }
+    return controllerRef.current;
+  }, []);
+
   const refresh = useCallback(async () => {
     setStatus("loading");
     const outcome = await fetchLibraryStateOnce();
+    getController().resetFromLoad(outcome.state);
     setStatus(outcome.status);
     setState(outcome.state);
     setSenderAddress(outcome.senderAddress);
     setError(outcome.error);
-  }, []);
+  }, [getController]);
 
   useEffect(() => {
     if (!autoLoad) return;
     let active = true;
     fetchLibraryStateOnce().then((outcome) => {
       if (!active) return;
+      getController().resetFromLoad(outcome.state);
       setStatus(outcome.status);
       setState(outcome.state);
       setSenderAddress(outcome.senderAddress);
@@ -145,42 +165,21 @@ export function LibraryStateProvider({
     return () => {
       active = false;
     };
-  }, [autoLoad]);
+  }, [autoLoad, getController]);
 
   const patchState = useCallback(
     async (patch: PatchStateInput): Promise<LibraryState> => {
-      const res = await fetch("/api/v1/state", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(patch),
-      });
-
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => null)) as {
-          error?: { message?: string };
-        } | null;
-        throw new Error(
-          errBody?.error?.message ?? "Failed to update library state."
-        );
-      }
-
-      const data = (await res.json()) as StatePatchResponse;
-      setState(data.state);
-      setStatus("ready");
-      setError(null);
-      return data.state;
+      return getController().enqueuePatch(patch);
     },
-    []
+    [getController]
   );
 
-  const applyState = useCallback((nextState: LibraryState) => {
-    setState(nextState);
-    setStatus("ready");
-    setError(null);
-  }, []);
+  const applyState = useCallback(
+    (nextState: LibraryState) => {
+      getController().applyIfFresh(nextState);
+    },
+    [getController]
+  );
 
   return (
     <LibraryStateContext.Provider

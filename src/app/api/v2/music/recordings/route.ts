@@ -142,7 +142,7 @@ export async function GET(request: NextRequest) {
     if (!res.ok) {
       return apiError(
         502,
-        "EPUB_FETCH_FAILED",
+        "UPSTREAM_FETCH_FAILED",
         `Public-domain audio archive returned HTTP ${res.status}.`
       );
     }
@@ -211,7 +211,7 @@ export async function GET(request: NextRequest) {
     const isAbort = err instanceof Error && err.name === "AbortError";
     return apiError(
       isAbort ? 504 : 502,
-      "EPUB_FETCH_FAILED",
+      "UPSTREAM_FETCH_FAILED",
       isAbort
         ? "Public-domain audio archive timed out. Please try again."
         : "Failed to reach public-domain audio archive."

@@ -270,7 +270,7 @@ export async function GET(request: NextRequest) {
   } catch {
     return apiError(
       503,
-      "EPUB_FETCH_FAILED",
+      "UPSTREAM_FETCH_FAILED",
       "Project Gutenberg is temporarily unavailable. Your curated Standard Ebooks and Audiobooks are unaffected — please try again shortly."
     );
   }

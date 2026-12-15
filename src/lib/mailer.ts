@@ -47,14 +47,14 @@ export async function sendEpubsToKindle(params: {
   const subject =
     params.attachments.length === 1
       ? `Alexandria: ${params.attachments[0].title}`
-      : `Alexandria: ${params.attachments.length} Standard Ebooks`;
+      : `Alexandria: ${params.attachments.length} items`;
 
   try {
     await transporter.sendMail({
       from,
       to: params.to,
       subject,
-      text: "Delivered via Alexandria from Standard Ebooks.",
+      text: "Delivered via Alexandria.",
       attachments: params.attachments.map((item) => ({
         filename: item.filename,
         content: item.buffer,

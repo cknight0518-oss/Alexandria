@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { loadStaticJsonOnce } from "@/lib/client/static-data";
 import {
   ChiptunePlayer,
   DungeonAmbience,
@@ -145,9 +146,8 @@ export default function ChiptunePrototypePage() {
   // Load Mutopia static index (filter to entries with midiUrl)
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/mutopia-catalog.json")
-      .then((res) => res.json())
-      .then((data: MutopiaCatalog) => {
+    loadStaticJsonOnce<MutopiaCatalog>("/data/mutopia-catalog.json")
+      .then((data) => {
         if (cancelled) return;
         const withMidi = (data.scores ?? []).filter((s) => Boolean(s.midiUrl));
         setScores(withMidi);

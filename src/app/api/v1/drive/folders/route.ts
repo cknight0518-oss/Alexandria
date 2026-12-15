@@ -2,10 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError, zodErrorToDetails } from "@/lib/api-error";
 import { requireAuthorizedUser } from "@/lib/auth-guard";
+import {
+  DRIVE_API_BASE,
+  DriveApiError,
+  driveFetch,
+  escapeDriveQueryLiteral,
+} from "@/lib/drive-client";
 
 export const runtime = "nodejs";
 
-const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
 const FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 
 interface DriveFolderItem {
@@ -21,10 +26,6 @@ const CreateFolderSchema = z.object({
   name: z.string().trim().min(1, "Folder name is required").max(120),
   parentId: z.string().trim().min(1).max(200).optional(),
 });
-
-function escapeDriveQueryLiteral(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-}
 
 /**
  * GET /api/v1/drive/folders?parentId=root
@@ -53,42 +54,10 @@ export async function GET(request: NextRequest) {
   });
 
   try {
-    const res = await fetch(`${DRIVE_API_BASE}/files?${params.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${auth.user.accessToken}`,
-      },
-      cache: "no-store",
-    });
-
-    if (res.status === 401) {
-      return apiError(
-        401,
-        "UNAUTHORIZED",
-        "Your Google Drive authorization expired. Please sign in again."
-      );
-    }
-
-    if (res.status === 403) {
-      return apiError(
-        403,
-        "DRIVE_SCOPE_REQUIRED",
-        "Google Drive folder browsing requires updated permissions. Please sign out and sign back in."
-      );
-    }
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      console.error(
-        "[api/v1/drive/folders] Drive list failed:",
-        res.status,
-        errText.slice(0, 300)
-      );
-      return apiError(
-        502,
-        "DRIVE_SYNC_FAILED",
-        "Failed to list folders from Google Drive."
-      );
-    }
+    const res = await driveFetch(
+      `${DRIVE_API_BASE}/files?${params.toString()}`,
+      auth.user.accessToken
+    );
 
     const data = (await res.json()) as DriveFolderListResponse;
     return NextResponse.json(
@@ -99,7 +68,21 @@ export async function GET(request: NextRequest) {
       { status: 200 }
     );
   } catch (err) {
-    console.error("[api/v1/drive/folders] Unexpected error:", err);
+    if (err instanceof DriveApiError && err.status === 401) {
+      return apiError(
+        401,
+        "UNAUTHORIZED",
+        "Your Google Drive authorization expired. Please sign in again."
+      );
+    }
+    if (err instanceof DriveApiError && err.status === 403) {
+      return apiError(
+        403,
+        "DRIVE_SCOPE_REQUIRED",
+        "Google Drive folder browsing requires updated permissions. Please sign out and sign back in."
+      );
+    }
+    console.error("[api/v1/drive/folders] Drive list failed:", err);
     return apiError(
       502,
       "DRIVE_SYNC_FAILED",
@@ -141,46 +124,33 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${DRIVE_API_BASE}/files?fields=id,name`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${auth.user.accessToken}`,
-        "Content-Type": "application/json; charset=UTF-8",
-      },
-      body: JSON.stringify({
-        name,
-        mimeType: FOLDER_MIME_TYPE,
-        ...(parentId && parentId !== "root" ? { parents: [parentId] } : {}),
-      }),
-      cache: "no-store",
-    });
+    const res = await driveFetch(
+      `${DRIVE_API_BASE}/files?fields=id,name`,
+      auth.user.accessToken,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+        },
+        body: JSON.stringify({
+          name,
+          mimeType: FOLDER_MIME_TYPE,
+          ...(parentId && parentId !== "root" ? { parents: [parentId] } : {}),
+        }),
+      }
+    );
 
-    if (res.status === 401) {
+    const folder = (await res.json()) as DriveFolderItem;
+    return NextResponse.json({ folder }, { status: 201 });
+  } catch (err) {
+    if (err instanceof DriveApiError && err.status === 401) {
       return apiError(
         401,
         "UNAUTHORIZED",
         "Your Google Drive authorization expired. Please sign in again."
       );
     }
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      console.error(
-        "[api/v1/drive/folders] Drive create failed:",
-        res.status,
-        errText.slice(0, 300)
-      );
-      return apiError(
-        502,
-        "DRIVE_SYNC_FAILED",
-        "Failed to create folder in Google Drive."
-      );
-    }
-
-    const folder = (await res.json()) as DriveFolderItem;
-    return NextResponse.json({ folder }, { status: 201 });
-  } catch (err) {
-    console.error("[api/v1/drive/folders] Unexpected create error:", err);
+    console.error("[api/v1/drive/folders] Drive create failed:", err);
     return apiError(
       502,
       "DRIVE_SYNC_FAILED",

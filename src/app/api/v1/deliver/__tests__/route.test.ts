@@ -7,7 +7,7 @@ const mockReadLibraryState = vi.fn();
 const mockMutateLibraryState = vi.fn();
 const mockResolveWingDriveFolder = vi.fn();
 const mockUploadEpubToDrive = vi.fn();
-const mockFetchVerifiedEpub = vi.fn();
+const mockFetchVerifiedDocument = vi.fn();
 const mockSendEpubsToKindle = vi.fn();
 
 vi.mock("@/lib/auth-guard", () => ({
@@ -41,7 +41,8 @@ vi.mock("@/lib/epub-fetch", () => ({
       this.name = "EpubFetchError";
     }
   },
-  fetchVerifiedEpub: (...args: unknown[]) => mockFetchVerifiedEpub(...args),
+  fetchVerifiedDocument: (...args: unknown[]) =>
+    mockFetchVerifiedDocument(...args),
 }));
 
 vi.mock("@/lib/mailer", () => ({
@@ -116,7 +117,7 @@ describe("POST /api/v1/deliver", () => {
       shouldCache: true,
     });
 
-    mockFetchVerifiedEpub.mockResolvedValue({
+    mockFetchVerifiedDocument.mockResolvedValue({
       book: sampleBook,
       filename: "Jane Austen - Pride and Prejudice.epub",
       buffer: Buffer.from("PK\x03\x04dummy-epub"),
@@ -151,7 +152,7 @@ describe("POST /api/v1/deliver", () => {
 
   it("returns 413 with updated state and cached Books folder when oversized fallback succeeds (1.4)", async () => {
     const oversizedBuffer = Buffer.alloc(19 * 1024 * 1024, 0x50);
-    mockFetchVerifiedEpub.mockResolvedValue({
+    mockFetchVerifiedDocument.mockResolvedValue({
       book: sampleBook,
       filename: "Jane Austen - Pride and Prejudice.epub",
       buffer: oversizedBuffer,
@@ -185,7 +186,7 @@ describe("POST /api/v1/deliver", () => {
 
   it("reports Drive failure accurately in 413 when oversized fallback upload fails (1.4)", async () => {
     const oversizedBuffer = Buffer.alloc(19 * 1024 * 1024, 0x50);
-    mockFetchVerifiedEpub.mockResolvedValue({
+    mockFetchVerifiedDocument.mockResolvedValue({
       book: sampleBook,
       filename: "Jane Austen - Pride and Prejudice.epub",
       buffer: oversizedBuffer,
