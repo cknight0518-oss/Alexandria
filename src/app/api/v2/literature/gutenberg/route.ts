@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { apiError } from "@/lib/api-error";
 import { requireAuthorizedUser } from "@/lib/auth-guard";
+import { decodeXmlEntities } from "@/lib/xml-entities";
 import type { GutenbergBook, GutenbergSearchResponse } from "@/types/literature";
 
 export const runtime = "nodejs";
@@ -178,18 +179,6 @@ async function fetchFromGutendexFallback(
   } finally {
     clearTimeout(timer);
   }
-}
-
-function decodeXmlEntities(raw: string): string {
-  return raw
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function extractTag(block: string, tagName: string): string {

@@ -26,6 +26,7 @@ export function MusicTastePicker({
     initialTastes?.instruments ?? []
   );
   const [moods, setMoods] = useState<string[]>(initialTastes?.moods ?? []);
+  const [error, setError] = useState<string | null>(null);
 
   const toggleItem = (
     list: string[],
@@ -39,13 +40,20 @@ export function MusicTastePicker({
   };
 
   const handleSubmit = async () => {
-    audioEngine.playSuccess();
-    await onSave({
-      eras,
-      instruments,
-      moods,
-      completed: true,
-    });
+    setError(null);
+    try {
+      audioEngine.playSuccess();
+      await onSave({
+        eras,
+        instruments,
+        moods,
+        completed: true,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save music tastes."
+      );
+    }
   };
 
   return (
@@ -169,6 +177,12 @@ export function MusicTastePicker({
           </div>
         )}
       </div>
+
+      {error && (
+        <p className="mt-3 border border-[#9E2A2B] bg-[#3B1212]/80 px-3 py-2 text-xs text-[#F5EBD6]">
+          {error}
+        </p>
+      )}
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#2D4032] pt-4">
         <p className="text-[11px] text-[#B8A88A]">

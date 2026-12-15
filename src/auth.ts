@@ -1,9 +1,10 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { isEmailAllowed } from "@/lib/allowlist";
-import { refreshGoogleAccessToken } from "@/lib/google-token";
-
-const TOKEN_REFRESH_BUFFER_MS = 60_000;
+import {
+  refreshGoogleAccessToken,
+  TOKEN_REFRESH_BUFFER_MS,
+} from "@/lib/google-token";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,

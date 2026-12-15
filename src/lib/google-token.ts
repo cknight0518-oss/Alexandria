@@ -1,3 +1,5 @@
+export const TOKEN_REFRESH_BUFFER_MS = 10 * 60_000;
+
 export interface RefreshedGoogleTokens {
   accessToken: string;
   expiresAt: number;

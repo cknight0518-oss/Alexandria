@@ -31,107 +31,179 @@ function mapAicType(type: string): ArtMediumCategory | null {
   return null;
 }
 
-function mediumToCmaType(medium: string): string | null {
+function mediumToCmaTypes(medium: string): string[] {
   switch (medium) {
     case "Paintings":
-      return "Painting";
+      return ["Painting"];
     case "Drawings & Prints":
-      return "Print";
+      return ["Drawing", "Print"];
     case "Photography":
-      return "Photograph";
+      return ["Photograph"];
     case "Sculpture":
-      return "Sculpture";
+      return ["Sculpture"];
     default:
-      return null;
+      return [];
   }
+}
+
+function mediumToAicTypes(medium: string): string[] {
+  switch (medium) {
+    case "Paintings":
+      return ["Painting"];
+    case "Drawings & Prints":
+      return ["Print", "Drawing and Watercolor"];
+    case "Photography":
+      return ["Photograph"];
+    case "Sculpture":
+      return ["Sculpture"];
+    default:
+      return [
+        "Painting",
+        "Print",
+        "Drawing and Watercolor",
+        "Photograph",
+        "Sculpture",
+      ];
+  }
+}
+
+interface SourceSearchResult {
+  items: ArtworkItem[];
+  rawCount: number;
+  hasMore: boolean;
+}
+
+async function fetchCmaPage(
+  q: string,
+  cmaType: string | null,
+  medium: string,
+  limit: number,
+  page: number,
+  signal: AbortSignal
+): Promise<{ items: ArtworkItem[]; rawCount: number }> {
+  const params = new URLSearchParams({
+    cc0: "1",
+    has_image: "1",
+    limit: String(limit),
+    skip: String((page - 1) * limit),
+  });
+  if (q) params.set("q", q);
+  if (cmaType) params.set("type", cmaType);
+
+  const res = await fetch(`${CMA_API}?${params.toString()}`, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "AlexandriaLibrary/2.0 (personal public-domain gallery)",
+    },
+    next: { revalidate: 3600 },
+    signal,
+  });
+  if (!res.ok) return { items: [], rawCount: 0 };
+
+  const json = (await res.json()) as {
+    data?: Array<{
+      id: number;
+      title?: string;
+      creation_date?: string;
+      type?: string;
+      technique?: string;
+      measurements?: string;
+      department?: string;
+      culture?: string[];
+      creditline?: string;
+      wall_description?: string;
+      url?: string;
+      creators?: Array<{ description?: string }>;
+      images?: { web?: { url?: string }; print?: { url?: string } };
+    }>;
+  };
+
+  const rawList = json.data ?? [];
+  const items: ArtworkItem[] = [];
+  for (const raw of rawList) {
+    const cat = mapCmaType(raw.type ?? "");
+    const webUrl = raw.images?.web?.url;
+    if (!cat || !webUrl || !raw.title) continue;
+    if (medium && cat !== medium) continue;
+
+    const artist =
+      raw.creators?.[0]?.description?.replace(/\s*\([^)]*\)\s*$/g, "").trim() ||
+      raw.culture?.[0] ||
+      "Unknown Artist";
+
+    items.push({
+      id: `cma:${raw.id}`,
+      source: "cma",
+      museum: "Cleveland Museum of Art",
+      title: raw.title.trim(),
+      artist,
+      dateDisplay: raw.creation_date?.trim() || "",
+      mediumCategory: cat,
+      mediumDetail: raw.technique?.trim() || cat,
+      ...(raw.measurements ? { dimensions: raw.measurements.trim() } : {}),
+      ...(raw.department ? { department: raw.department.trim() } : {}),
+      ...(raw.culture?.[0] ? { culture: raw.culture[0] } : {}),
+      subjects: [],
+      thumbUrl: webUrl,
+      imageUrl: webUrl,
+      downloadUrl: raw.images?.print?.url || webUrl,
+      ...(raw.url ? { museumUrl: raw.url } : {}),
+      ...(raw.creditline ? { creditLine: raw.creditline.trim() } : {}),
+      ...(raw.wall_description
+        ? { description: raw.wall_description.trim().slice(0, 500) }
+        : {}),
+    });
+  }
+  return { items, rawCount: rawList.length };
 }
 
 async function searchCma(
   q: string,
   medium: string,
   page: number
-): Promise<ArtworkItem[]> {
+): Promise<SourceSearchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
 
   try {
-    const limit = 20;
-    const params = new URLSearchParams({
-      cc0: "1",
-      has_image: "1",
-      limit: String(limit),
-      skip: String((page - 1) * limit),
-    });
-    if (q) params.set("q", q);
-    const cmaType = mediumToCmaType(medium);
-    if (cmaType) params.set("type", cmaType);
-
-    const res = await fetch(`${CMA_API}?${params.toString()}`, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "AlexandriaLibrary/2.0 (personal public-domain gallery)",
-      },
-      next: { revalidate: 3600 },
-      signal: controller.signal,
-    });
-    if (!res.ok) return [];
-
-    const json = (await res.json()) as {
-      data?: Array<{
-        id: number;
-        title?: string;
-        creation_date?: string;
-        type?: string;
-        technique?: string;
-        measurements?: string;
-        department?: string;
-        culture?: string[];
-        creditline?: string;
-        wall_description?: string;
-        url?: string;
-        creators?: Array<{ description?: string }>;
-        images?: { web?: { url?: string }; print?: { url?: string } };
-      }>;
-    };
-
-    const items: ArtworkItem[] = [];
-    for (const raw of json.data ?? []) {
-      const cat = mapCmaType(raw.type ?? "");
-      const webUrl = raw.images?.web?.url;
-      if (!cat || !webUrl || !raw.title) continue;
-      if (medium && cat !== medium) continue;
-
-      const artist =
-        raw.creators?.[0]?.description?.replace(/\s*\([^)]*\)\s*$/g, "").trim() ||
-        raw.culture?.[0] ||
-        "Unknown Artist";
-
-      items.push({
-        id: `cma:${raw.id}`,
-        source: "cma",
-        museum: "Cleveland Museum of Art",
-        title: raw.title.trim(),
-        artist,
-        dateDisplay: raw.creation_date?.trim() || "",
-        mediumCategory: cat,
-        mediumDetail: raw.technique?.trim() || cat,
-        ...(raw.measurements ? { dimensions: raw.measurements.trim() } : {}),
-        ...(raw.department ? { department: raw.department.trim() } : {}),
-        ...(raw.culture?.[0] ? { culture: raw.culture[0] } : {}),
-        subjects: [],
-        thumbUrl: webUrl,
-        imageUrl: webUrl,
-        downloadUrl: raw.images?.print?.url || webUrl,
-        ...(raw.url ? { museumUrl: raw.url } : {}),
-        ...(raw.creditline ? { creditLine: raw.creditline.trim() } : {}),
-        ...(raw.wall_description
-          ? { description: raw.wall_description.trim().slice(0, 500) }
-          : {}),
-      });
+    const cmaTypes = mediumToCmaTypes(medium);
+    if (cmaTypes.length <= 1) {
+      const limit = 20;
+      const single = await fetchCmaPage(
+        q,
+        cmaTypes[0] ?? null,
+        medium,
+        limit,
+        page,
+        controller.signal
+      );
+      return {
+        items: single.items,
+        rawCount: single.rawCount,
+        hasMore: single.rawCount === limit,
+      };
     }
-    return items;
+
+    const perTypeLimit = Math.floor(20 / cmaTypes.length);
+    const results = await Promise.all(
+      cmaTypes.map((type) =>
+        fetchCmaPage(q, type, medium, perTypeLimit, page, controller.signal)
+      )
+    );
+
+    const merged: ArtworkItem[] = [];
+    const maxLen = Math.max(...results.map((r) => r.items.length), 0);
+    for (let i = 0; i < maxLen; i++) {
+      for (const r of results) {
+        if (r.items[i]) merged.push(r.items[i]);
+      }
+    }
+
+    const rawCount = results.reduce((sum, r) => sum + r.rawCount, 0);
+    const hasMore = results.some((r) => r.rawCount === perTypeLimit);
+    return { items: merged, rawCount, hasMore };
   } catch {
-    return [];
+    return { items: [], rawCount: 0, hasMore: false };
   } finally {
     clearTimeout(timer);
   }
@@ -141,29 +213,56 @@ async function searchAic(
   q: string,
   medium: string,
   page: number
-): Promise<ArtworkItem[]> {
+): Promise<SourceSearchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
 
   try {
-    const fields =
-      "id,title,artist_title,date_display,artwork_type_title,medium_display,dimensions,department_title,place_of_origin,credit_line,image_id,is_public_domain";
-    const params = new URLSearchParams({
-      q: q || "painting",
-      page: String(page),
-      limit: "25",
-      fields,
-    });
+    const limit = 25;
+    const fields = [
+      "id",
+      "title",
+      "artist_title",
+      "date_display",
+      "artwork_type_title",
+      "medium_display",
+      "dimensions",
+      "department_title",
+      "place_of_origin",
+      "credit_line",
+      "image_id",
+      "is_public_domain",
+    ];
+    const aicTypes = mediumToAicTypes(medium);
 
-    const res = await fetch(`${AIC_SEARCH_API}?${params.toString()}`, {
+    const requestBody: Record<string, unknown> = {
+      ...(q ? { q } : {}),
+      page,
+      limit,
+      fields,
+      query: {
+        bool: {
+          filter: [
+            { term: { is_public_domain: true } },
+            { exists: { field: "image_id" } },
+            { terms: { "artwork_type_title.keyword": aicTypes } },
+          ],
+        },
+      },
+    };
+
+    const res = await fetch(AIC_SEARCH_API, {
+      method: "POST",
       headers: {
         Accept: "application/json",
+        "Content-Type": "application/json",
         "User-Agent": "AlexandriaLibrary/2.0 (personal public-domain gallery)",
       },
-      next: { revalidate: 3600 },
+      body: JSON.stringify(requestBody),
+      cache: "no-store",
       signal: controller.signal,
     });
-    if (!res.ok) return [];
+    if (!res.ok) return { items: [], rawCount: 0, hasMore: false };
 
     const json = (await res.json()) as {
       data?: Array<{
@@ -182,8 +281,9 @@ async function searchAic(
       }>;
     };
 
+    const rawList = json.data ?? [];
     const items: ArtworkItem[] = [];
-    for (const raw of json.data ?? []) {
+    for (const raw of rawList) {
       if (!raw.is_public_domain || !raw.image_id || !raw.title) continue;
       const cat = mapAicType(raw.artwork_type_title ?? "");
       if (!cat) continue;
@@ -211,9 +311,13 @@ async function searchAic(
         ...(raw.credit_line ? { creditLine: raw.credit_line.trim() } : {}),
       });
     }
-    return items;
+    return {
+      items,
+      rawCount: rawList.length,
+      hasMore: rawList.length === limit,
+    };
   } catch {
-    return [];
+    return { items: [], rawCount: 0, hasMore: false };
   } finally {
     clearTimeout(timer);
   }
@@ -239,23 +343,23 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [cmaResults, aicResults] = await Promise.all([
+  const [cmaResult, aicResult] = await Promise.all([
     searchCma(q, medium, page),
     searchAic(q, medium, page),
   ]);
 
   // Interleave Cleveland & AIC results for visual variety
   const interleaved: ArtworkItem[] = [];
-  const maxLen = Math.max(cmaResults.length, aicResults.length);
+  const maxLen = Math.max(cmaResult.items.length, aicResult.items.length);
   for (let i = 0; i < maxLen; i++) {
-    if (cmaResults[i]) interleaved.push(cmaResults[i]);
-    if (aicResults[i]) interleaved.push(aicResults[i]);
+    if (cmaResult.items[i]) interleaved.push(cmaResult.items[i]);
+    if (aicResult.items[i]) interleaved.push(aicResult.items[i]);
   }
 
   const payload: ArtSearchResponse = {
     count: interleaved.length,
     page,
-    hasNext: cmaResults.length >= 15 || aicResults.length >= 10,
+    hasNext: cmaResult.hasMore || aicResult.hasMore,
     artworks: interleaved,
   };
 

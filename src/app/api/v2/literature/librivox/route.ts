@@ -175,11 +175,13 @@ export async function GET(request: NextRequest) {
       rawBooks = await fetchLibriVoxQuery(defaultParams);
     }
 
-    const audiobooks = rawBooks
+    const filtered = rawBooks
       .map(normalizeBook)
-      .filter((b) => b.totalTimeSecs > 0 && b.chapters.length > 0)
-      .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
-      .slice(0, limit);
+      .filter((b) => b.totalTimeSecs > 0 && b.chapters.length > 0);
+    if (!q && !id) {
+      filtered.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+    }
+    const audiobooks = filtered.slice(0, limit);
     const payload: LibriVoxSearchResponse = {
       count: audiobooks.length,
       audiobooks,
