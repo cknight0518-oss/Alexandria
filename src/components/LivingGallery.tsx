@@ -112,22 +112,25 @@ export function LivingGallery({
   useEffect(() => {
     if (zoomTrigger === 0) return;
 
-    setOffset((prev) => {
-      const far = GALLERY_DIRECTIONS.filter(
-        (d) => Math.hypot(d.x - prev.x, d.y - prev.y) >= 620
-      );
-      const pool = far.length > 0 ? far : GALLERY_DIRECTIONS;
-      const dir = pool[Math.floor(Math.random() * pool.length)];
-      setStreakAngle(dir.angle);
-      setStreakKey((k) => k + 1);
-      return { x: dir.x, y: dir.y };
+    const rafId = requestAnimationFrame(() => {
+      setOffset((prev) => {
+        const far = GALLERY_DIRECTIONS.filter(
+          (d) => Math.hypot(d.x - prev.x, d.y - prev.y) >= 620
+        );
+        const pool = far.length > 0 ? far : GALLERY_DIRECTIONS;
+        const dir = pool[Math.floor(Math.random() * pool.length)];
+        setStreakAngle(dir.angle);
+        setStreakKey((k) => k + 1);
+        return { x: dir.x, y: dir.y };
+      });
+      setZooming(true);
     });
 
-    setZooming(true);
     if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     zoomTimerRef.current = setTimeout(() => setZooming(false), 520);
 
     return () => {
+      cancelAnimationFrame(rafId);
       if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     };
   }, [zoomTrigger]);

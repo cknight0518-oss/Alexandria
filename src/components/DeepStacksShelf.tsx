@@ -194,33 +194,37 @@ export function DeepStacksShelf({
 
   // Cached on-demand LibriVox match check when opening a Deep Stacks book modal
   useEffect(() => {
-    if (!selectedBook) {
-      setMatchedAudio(null);
-      setCheckingAudio(false);
-      return;
-    }
     let active = true;
-    setCheckingAudio(true);
-    setMatchedAudio(null);
 
-    const shortTitle = selectedBook.title.split(":")[0].split(";")[0].trim();
-    fetch(
-      `/api/v2/literature/librivox?q=${encodeURIComponent(shortTitle)}&limit=5`,
-      { credentials: "same-origin" }
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((resData: LibriVoxSearchResponse | null) => {
-        if (!active || !resData?.audiobooks?.length) return;
-        const targetKey = normalizeKey(selectedBook.title, selectedBook.author);
-        const exact = resData.audiobooks.find(
-          (ab) => normalizeKey(ab.title, ab.author) === targetKey
-        );
-        if (exact) setMatchedAudio(exact);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setCheckingAudio(false);
-      });
+    queueMicrotask(() => {
+      if (!active) return;
+      if (!selectedBook) {
+        setMatchedAudio(null);
+        setCheckingAudio(false);
+        return;
+      }
+      setCheckingAudio(true);
+      setMatchedAudio(null);
+
+      const shortTitle = selectedBook.title.split(":")[0].split(";")[0].trim();
+      fetch(
+        `/api/v2/literature/librivox?q=${encodeURIComponent(shortTitle)}&limit=5`,
+        { credentials: "same-origin" }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((resData: LibriVoxSearchResponse | null) => {
+          if (!active || !resData?.audiobooks?.length) return;
+          const targetKey = normalizeKey(selectedBook.title, selectedBook.author);
+          const exact = resData.audiobooks.find(
+            (ab) => normalizeKey(ab.title, ab.author) === targetKey
+          );
+          if (exact) setMatchedAudio(exact);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setCheckingAudio(false);
+        });
+    });
 
     return () => {
       active = false;

@@ -762,8 +762,10 @@ export function LivingBookcase({
   useEffect(() => {
     if (settledFloor === floor) return;
 
-    setStreakAngle(90);
-    setStreakKey((k) => k + 1);
+    const rafId = requestAnimationFrame(() => {
+      setStreakAngle(90);
+      setStreakKey((k) => k + 1);
+    });
 
     if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     travelTimerRef.current = setTimeout(() => {
@@ -771,6 +773,7 @@ export function LivingBookcase({
     }, 1450);
 
     return () => {
+      cancelAnimationFrame(rafId);
       if (travelTimerRef.current) clearTimeout(travelTimerRef.current);
     };
   }, [floor, settledFloor]);
@@ -779,27 +782,30 @@ export function LivingBookcase({
   useEffect(() => {
     if (zoomTrigger === 0) return;
 
-    setOffset((prev) => {
-      // Pick a direction pointing away from our current quadrant so every search travels 600-1000px!
-      const farCandidates = DIRECTIONS_8.filter((d) => {
-        const dist = Math.hypot(d.x - prev.x, d.y - prev.y);
-        return dist >= 650;
-      });
-      const pool = farCandidates.length > 0 ? farCandidates : DIRECTIONS_8;
-      const dir = pool[Math.floor(Math.random() * pool.length)];
+    const rafId = requestAnimationFrame(() => {
+      setOffset((prev) => {
+        // Pick a direction pointing away from our current quadrant so every search travels 600-1000px!
+        const farCandidates = DIRECTIONS_8.filter((d) => {
+          const dist = Math.hypot(d.x - prev.x, d.y - prev.y);
+          return dist >= 650;
+        });
+        const pool = farCandidates.length > 0 ? farCandidates : DIRECTIONS_8;
+        const dir = pool[Math.floor(Math.random() * pool.length)];
 
-      setStreakAngle(dir.angle);
-      setStreakKey((k) => k + 1);
-      return { x: dir.x, y: dir.y };
+        setStreakAngle(dir.angle);
+        setStreakKey((k) => k + 1);
+        return { x: dir.x, y: dir.y };
+      });
+      setZooming(true);
     });
 
-    setZooming(true);
     if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     zoomTimerRef.current = setTimeout(() => {
       setZooming(false);
     }, 520);
 
     return () => {
+      cancelAnimationFrame(rafId);
       if (zoomTimerRef.current) clearTimeout(zoomTimerRef.current);
     };
   }, [zoomTrigger]);
