@@ -9,9 +9,12 @@ import {
   resolveWingDriveFolder,
 } from "@/lib/drive-state";
 import { uploadFileToDrive } from "@/lib/drive-upload";
+import { ResponseTooLargeError, readBodyWithLimit } from "@/lib/http";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+const MAX_SAVE_BYTES = 50 * 1024 * 1024;
 
 const ALLOWED_MEDIA_HOSTS = [
   "openaccess-cdn.clevelandart.org",
@@ -43,10 +46,69 @@ const SaveToDriveSchema = z.object({
       message: "Media URL must point to an allowlisted public-domain host.",
     }),
   filename: z.string().trim().min(1).max(200),
+  sourceId: z.string().trim().min(1).max(200),
   wing: z.enum(["books", "audiobooks", "audio", "sheetMusic", "art"]),
   subPath: z.string().trim().min(1).max(100).optional(),
   mimeType: z.string().trim().min(3).max(100).optional(),
 });
+
+function matchesFileSignature(buffer: Buffer, mimeType: string): boolean {
+  const mime = mimeType.toLowerCase();
+
+  if (mime === "image/jpeg" || mime === "image/jpg") {
+    return (
+      buffer.length >= 3 &&
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+    );
+  }
+
+  if (mime === "image/png") {
+    return (
+      buffer.length >= 4 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    );
+  }
+
+  if (mime === "image/webp") {
+    return (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+
+  if (mime === "application/pdf") {
+    return (
+      buffer.length >= 5 &&
+      buffer.subarray(0, 5).toString("ascii") === "%PDF-"
+    );
+  }
+
+  if (mime === "audio/mpeg" || mime === "audio/mp3") {
+    if (
+      buffer.length >= 3 &&
+      buffer[0] === 0x49 &&
+      buffer[1] === 0x44 &&
+      buffer[2] === 0x33
+    ) {
+      return true;
+    }
+    const scanLimit = Math.min(buffer.length - 1, 4096);
+    for (let i = 0; i < scanLimit; i++) {
+      if (buffer[i] === 0xff && (buffer[i + 1] & 0xe0) === 0xe0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  return true;
+}
 
 function sanitizeFilename(name: string): string {
   return (
@@ -81,7 +143,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { url, filename, wing, subPath, mimeType: requestedMime } = parsed.data;
+  const {
+    url,
+    filename,
+    sourceId,
+    wing,
+    subPath,
+    mimeType: requestedMime,
+  } = parsed.data;
   const { accessToken } = auth.user;
 
   // 1. Fetch remote public-domain media
@@ -109,12 +178,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    contentType =
-      requestedMime ||
-      upstream.headers.get("content-type")?.split(";")[0]?.trim() ||
-      "application/octet-stream";
+    const upstreamMime =
+      upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ??
+      "";
 
-    if (contentType.toLowerCase().includes("text/html")) {
+    if (
+      upstreamMime === "text/html" ||
+      upstreamMime === "application/xhtml+xml"
+    ) {
       return apiError(
         422,
         "EPUB_FETCH_FAILED",
@@ -122,7 +193,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    buffer = Buffer.from(await upstream.arrayBuffer());
+    contentType =
+      !upstreamMime || upstreamMime === "application/octet-stream"
+        ? requestedMime || "application/octet-stream"
+        : upstreamMime;
+
+    buffer = await readBodyWithLimit(upstream, MAX_SAVE_BYTES);
     if (buffer.length < 256) {
       return apiError(
         422,
@@ -130,7 +206,22 @@ export async function POST(request: NextRequest) {
         "Downloaded file was unexpectedly empty."
       );
     }
-  } catch {
+
+    if (!matchesFileSignature(buffer, contentType)) {
+      return apiError(
+        422,
+        "EPUB_FETCH_FAILED",
+        "Downloaded file contents did not match the expected media format. Use Direct Download instead."
+      );
+    }
+  } catch (err) {
+    if (err instanceof ResponseTooLargeError) {
+      return apiError(
+        413,
+        "ATTACHMENT_TOO_LARGE",
+        "File exceeds the 50 MB Google Drive save limit. Use Direct Download instead."
+      );
+    }
     return apiError(
       502,
       "EPUB_FETCH_FAILED",
@@ -181,6 +272,7 @@ export async function POST(request: NextRequest) {
       filename: safeName,
       mimeType: contentType,
       buffer,
+      sourceId,
     });
 
     if (shouldCacheFolder) {
