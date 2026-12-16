@@ -1,7 +1,28 @@
 {
-  "updatedAt": "2026-12-14T23:53:00.371Z",
-  "count": 1553,
+  "updatedAt": "2026-12-16T16:28:51.765Z",
+  "count": 1554,
   "books": [
+    {
+      "slug": "l-frank-baum/the-emerald-city-of-oz",
+      "title": "The Emerald City of Oz",
+      "author": "L. Frank Baum",
+      "description": "After Dorothy Gale’s adventures in the magical Land of Oz, she, her and and uncle, and her dog Toto escape their life of poverty in Kansas to live in luxury in the Emerald City under the care of Dorothy’s friend, Princess Ozma of Oz. Dorothy and several of her friends help her family settle in by embarking on a tour of their new homeland. They go on a series of adventures, meeting strange new people and visiting old friends. Meanwhile, the Nome King gathers allies and seeks revenge against Dorothy and Ozma after they foiled his evil schemes in Ozma of Oz. L. Frank Baum intended The Emerald City of Oz to be the final Oz book, but he later went on to write eight more entries in the series after his non-Oz books failed commercially.",
+      "subjects": [
+        "Children’s",
+        "Fantasy"
+      ],
+      "moods": [
+        "Whimsical & Cozy",
+        "Romantic & Heartfelt",
+        "Mythic & Enchanted"
+      ],
+      "wordCount": 53623,
+      "estimatedPages": 195,
+      "readingTimeMinutes": 214,
+      "coverUrl": "https://standardebooks.org/images/covers/l-frank-baum_the-emerald-city-of-oz/bea9a8d40cec795f6a5530715f28adcf166fb1c5/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/l-frank-baum/the-emerald-city-of-oz/downloads/l-frank-baum_the-emerald-city-of-oz.epub?source=download",
+      "publishedAt": "2026-12-16"
+    },
     {
       "slug": "nancy-prince/a-narrative-of-the-life-and-travels-of-mrs-nancy-prince",
       "title": "A Narrative of the Life and Travels of Mrs. Nancy Prince",
