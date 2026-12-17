@@ -1,7 +1,25 @@
 {
-  "updatedAt": "2026-12-16T16:28:51.765Z",
-  "count": 1554,
+  "updatedAt": "2026-12-17T12:03:49.000Z",
+  "count": 1555,
   "books": [
+    {
+      "slug": "sabine-baring-gould/mehalah",
+      "title": "Mehalah",
+      "author": "Sabine Baring-Gould",
+      "description": "Mehalah Sharland, affectionately known as “Glory” by her suitors, is an impoverished young woman who makes a living by raising livestock on a small farm she and her family rent on the east coast of Essex. There she also cares for her aged and sickly mother. She hopes to marry her betrothed, George De Witt, but their union is threatened by her new landlord, a cruel and cold man, who desires Mehalah for himself. After her betrothed goes missing and her house burns down, Mehalah finds herself forced to rely on the protection of her landlord, who takes this opportunity to finally bind himself to the woman he desires.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt"
+      ],
+      "wordCount": 116070,
+      "estimatedPages": 422,
+      "readingTimeMinutes": 464,
+      "coverUrl": "https://standardebooks.org/images/covers/sabine-baring-gould_mehalah/874f120a45c1ac47d0c789a6f99a5804a5014b4c/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/sabine-baring-gould/mehalah/downloads/sabine-baring-gould_mehalah.epub?source=download",
+      "publishedAt": "2026-12-16"
+    },
     {
       "slug": "l-frank-baum/the-emerald-city-of-oz",
       "title": "The Emerald City of Oz",
