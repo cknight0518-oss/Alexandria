@@ -1,7 +1,25 @@
 {
-  "updatedAt": "2026-12-17T12:03:49.000Z",
-  "count": 1555,
+  "updatedAt": "2026-12-19T11:13:14.592Z",
+  "count": 1556,
   "books": [
+    {
+      "slug": "theodore-roosevelt/outdoor-pastimes-of-an-american-hunter",
+      "title": "Outdoor Pastimes of an American Hunter",
+      "author": "Theodore Roosevelt",
+      "description": "US President Theodore Roosevelt documents his trips throughout the Rocky Mountains and the Midwest, hunting various animals, including bears, mountain sheep, mule deer and wapiti. He describes in great detail his trips to Yellowstone, his bird watching at home and at the White House, and provides a detailed bibliography of books on hunting and nature. Roosevelt’s prose makes it easy to appreciate how much he loved the thrill of the chase, the scientific study of animals and nature, and conservation itself. Throughout, he shares his opinions of hunting and outdoorsmanship and their role in conservation.",
+      "subjects": [
+        "Memoir"
+      ],
+      "moods": [
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 121897,
+      "estimatedPages": 443,
+      "readingTimeMinutes": 488,
+      "coverUrl": "https://standardebooks.org/images/covers/theodore-roosevelt_outdoor-pastimes-of-an-american-hunter/2ae79f71726569328b42c75549fa74abb18d695b/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/theodore-roosevelt/outdoor-pastimes-of-an-american-hunter/downloads/theodore-roosevelt_outdoor-pastimes-of-an-american-hunter.epub?source=download",
+      "publishedAt": "2026-12-18"
+    },
     {
       "slug": "sabine-baring-gould/mehalah",
       "title": "Mehalah",
