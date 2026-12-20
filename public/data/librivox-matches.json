@@ -265,6 +265,13 @@
     "zipUrl": "https://archive.org/compress/voodooplanet_2204_librivox/formats=64KBPS MP3&file=/voodooplanet_2204_librivox.zip",
     "librivoxUrl": "https://librivox.org/voodoo-planet-version-2-by-andre-norton/"
   },
+  "angela-brazil/a-popular-schoolgirl": {
+    "librivoxId": "19912",
+    "title": "Popular Schoolgirl",
+    "totalTime": "06:28:19",
+    "zipUrl": "https://archive.org/compress/apopularschoolgirl_2612_librivox/formats=64KBPS MP3&file=/apopularschoolgirl_2612_librivox.zip",
+    "librivoxUrl": "https://librivox.org/a-popular-schoolgirl-by-angela-brazil/"
+  },
   "ann-radcliffe/a-sicilian-romance": {
     "librivoxId": "4256",
     "title": "Sicilian Romance",
@@ -4065,6 +4072,13 @@
     "totalTime": "4:11:50",
     "zipUrl": "https://archive.org/compress/ozma_oz_1201_librivox/formats=64KBPS MP3&file=/ozma_oz_1201_librivox.zip",
     "librivoxUrl": "https://librivox.org/ozma-of-oz-by-l-frank-baum-2/"
+  },
+  "l-frank-baum/the-emerald-city-of-oz": {
+    "librivoxId": "7060",
+    "title": "Emerald City of Oz (Version 2)",
+    "totalTime": "5:55:49",
+    "zipUrl": "https://archive.org/compress/theemeraldcity_pc_librivox/formats=64KBPS MP3&file=/theemeraldcity_pc_librivox.zip",
+    "librivoxUrl": "https://librivox.org/the-emerald-city-of-oz-by-l-frank-baum-2/"
   },
   "l-frank-baum/the-marvelous-land-of-oz": {
     "librivoxId": "9243",
