@@ -1,7 +1,29 @@
 {
-  "updatedAt": "2026-12-19T11:13:14.592Z",
-  "count": 1556,
+  "updatedAt": "2026-12-21T13:47:38.284Z",
+  "count": 1557,
   "books": [
+    {
+      "slug": "j-j-connington/nemesis-at-raynham-parva",
+      "title": "Nemesis at Raynham Parva",
+      "author": "J. J. Connington",
+      "description": "A sudden spate of deaths compels local police to request assistance from recently retired chief constable Sir Clinton Driffield, whose detailed review of the scenes convinces them that these deaths aren’t accidents. As Driffield pieces together the evidence, he finds himself reluctantly drawn more deeply into the case; and he becomes especially alarmed at the extent to which his family has become embroiled. He faces profound moral and legal dilemmas as he uncovers the evil intentions of the ruthless head of a nebulous and malevolent organization. Nemesis at Raynham Parva was published in 1929, and titled Grim Vengeance in the U.S. market. Connington notes in his preface that he relied upon a 1927 League of Nations paper titled Report of the Special Body of Experts on Traffic in Women and Children. He incorporated many of the report’s details into this book, including the operations and organizational structure of traffickers, travel routes, using marriage to secure women and obscure the trafficker’s activities, and limited legal protections for the wives in many countries. Several aliases are mentioned in the report, including “20-D.H.” which may have influenced the name of Agent 7-DH in this book.",
+      "subjects": [
+        "Fiction",
+        "Mystery"
+      ],
+      "moods": [
+        "Sleuth & Suspense",
+        "Romantic & Heartfelt",
+        "Wanderlust & Discovery",
+        "Philosophical & Reflective"
+      ],
+      "wordCount": 84977,
+      "estimatedPages": 309,
+      "readingTimeMinutes": 340,
+      "coverUrl": "https://standardebooks.org/images/covers/j-j-connington_nemesis-at-raynham-parva/642656d136e1f51fd777863d4f2e7abeb0ddebe4/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/j-j-connington/nemesis-at-raynham-parva/downloads/j-j-connington_nemesis-at-raynham-parva.epub?source=download",
+      "publishedAt": "2026-12-20"
+    },
     {
       "slug": "theodore-roosevelt/outdoor-pastimes-of-an-american-hunter",
       "title": "Outdoor Pastimes of an American Hunter",
