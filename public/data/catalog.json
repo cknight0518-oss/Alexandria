@@ -1,7 +1,44 @@
 {
-  "updatedAt": "2026-12-21T13:47:38.284Z",
-  "count": 1557,
+  "updatedAt": "2026-12-27T12:20:32.569Z",
+  "count": 1559,
   "books": [
+    {
+      "slug": "edgar-rice-burroughs/tanar-of-pellucidar",
+      "title": "Tanar of Pellucidar",
+      "author": "Edgar Rice Burroughs",
+      "description": "Tanar of Pellucidar, the sequel to Pellucidar, was published in 1930. It tells the story of the titular Tanar, who is held captive on a ship owned by the Korsars, enemies of Sari, Tanar’s homeland. On the ship, Tanar meets the beautiful Stellara, and they escape the Korsars together. She’s native to the land they find themselves in, and so the two embark on a search for her parents. On the way they face many adventures, including capture by the cannibalistic Buried People, pursuit by the Korsars, and a host of other characters and trials.",
+      "subjects": [
+        "Science Fiction"
+      ],
+      "moods": [
+        "Mind-Bending"
+      ],
+      "wordCount": 76597,
+      "estimatedPages": 279,
+      "readingTimeMinutes": 306,
+      "coverUrl": "https://standardebooks.org/images/covers/edgar-rice-burroughs_tanar-of-pellucidar/e97e43f54facff8a31e62077ecce381c0815c3f2/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/edgar-rice-burroughs/tanar-of-pellucidar/downloads/edgar-rice-burroughs_tanar-of-pellucidar.epub?source=download",
+      "publishedAt": "2026-12-27"
+    },
+    {
+      "slug": "abraham-cahan/the-rise-of-david-levinsky",
+      "title": "The Rise of David Levinsky",
+      "author": "Abraham Cahan",
+      "description": "In this memoir of a fictional Russian Jew, David Levinsky recounts rising from rags to riches from his religious childhood in Russia, to his present life in America during the early 20th century. While living in the Russian city of Antomir, Levinsky describes growing up in poverty with his mother and studying Talmud. His mother dies while Levinsky is still a teenager, leaving him an orphan. In 1885, a year after his mother’s death, Levinsky decides to leave Russia to pursue a life in America. Initially working as a peddler and struggling to get by, Levinsky enters the cloak-manufacturing business, eventually making his name in the trade after starting his own company. Abraham Cahan was himself born in the Russian Empire and emigrated to America in 1882.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Epic History",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 169044,
+      "estimatedPages": 615,
+      "readingTimeMinutes": 676,
+      "coverUrl": "https://standardebooks.org/images/covers/abraham-cahan_the-rise-of-david-levinsky/3a878c1d5f6f337321dae87b38e7bf97109e67cc/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/abraham-cahan/the-rise-of-david-levinsky/downloads/abraham-cahan_the-rise-of-david-levinsky.epub?source=download",
+      "publishedAt": "2026-12-27"
+    },
     {
       "slug": "j-j-connington/nemesis-at-raynham-parva",
       "title": "Nemesis at Raynham Parva",
