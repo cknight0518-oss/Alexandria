@@ -62,6 +62,13 @@
     "zipUrl": "https://archive.org/compress/pursuitofgod_2608_librivox/formats=64KBPS MP3&file=/pursuitofgod_2608_librivox.zip",
     "librivoxUrl": "https://librivox.org/the-pursuit-of-god-by-aiden-wilson-tozer-2/"
   },
+  "abraham-cahan/the-rise-of-david-levinsky": {
+    "librivoxId": "9227",
+    "title": "Rise of David Levinsky",
+    "totalTime": "18:51:17",
+    "zipUrl": "https://archive.org/compress/riseofdavidlevinsky_1701_librivox/formats=64KBPS MP3&file=/riseofdavidlevinsky_1701_librivox.zip",
+    "librivoxUrl": "https://librivox.org/the-rise-of-david-levinsky-by-abraham-cahan/"
+  },
   "adam-smith/the-theory-of-moral-sentiments": {
     "librivoxId": "2013",
     "title": "Theory of Moral Sentiments (First Edition)",
@@ -1232,11 +1239,11 @@
     "librivoxUrl": "https://librivox.org/moll-flanders-by-daniel-defoe-2/"
   },
   "dante-alighieri/the-divine-comedy/henry-wadsworth-longfellow": {
-    "librivoxId": "8944",
-    "title": "Divine Comedy (version 2 Dramatic Reading)",
-    "totalTime": "13:04:17",
-    "zipUrl": "https://archive.org/compress/divinecomedy2dramatic_1509_librivox/formats=64KBPS MP3&file=/divinecomedy2dramatic_1509_librivox.zip",
-    "librivoxUrl": "https://librivox.org/the-divine-comedy-version-2-dramatic-reading-by-dante-alighieri/"
+    "librivoxId": "23004",
+    "title": "Divine Comedy",
+    "totalTime": "12:56:16",
+    "zipUrl": "https://archive.org/compress/divinecomedynorton_2612_librivox/formats=64KBPS MP3&file=/divinecomedynorton_2612_librivox.zip",
+    "librivoxUrl": "https://librivox.org/the-divine-comedy-norton-translation-by-dante-alighieri/"
   },
   "dashiell-hammett/red-harvest": {
     "librivoxId": "21364",
@@ -1594,6 +1601,13 @@
     "totalTime": "06:15:09",
     "zipUrl": "https://archive.org/compress/pirates_of_venus_2305_librivox/formats=64KBPS MP3&file=/pirates_of_venus_2305_librivox.zip",
     "librivoxUrl": "https://librivox.org/pirates-of-venus-by-edgar-rice-burroughs/"
+  },
+  "edgar-rice-burroughs/tanar-of-pellucidar": {
+    "librivoxId": "20083",
+    "title": "Tanar of Pellucidar",
+    "totalTime": "07:59:03",
+    "zipUrl": "https://archive.org/compress/tanarofpellucidar_2401_librivox/formats=64KBPS MP3&file=/tanarofpellucidar_2401_librivox.zip",
+    "librivoxUrl": "https://librivox.org/tanar-of-pellucidar-by-edgar-rice-burroughs/"
   },
   "edgar-rice-burroughs/tarzan-and-the-ant-men": {
     "librivoxId": "15152",
