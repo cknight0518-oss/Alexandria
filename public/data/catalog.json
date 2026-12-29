@@ -1,7 +1,28 @@
 {
-  "updatedAt": "2026-12-27T12:20:32.569Z",
-  "count": 1559,
+  "updatedAt": "2026-12-29T14:12:50.827Z",
+  "count": 1560,
   "books": [
+    {
+      "slug": "honore-de-balzac/scenes-from-a-courtesans-life/james-waring",
+      "title": "Scenes from a Courtesan’s Life",
+      "author": "Honoré de Balzac",
+      "description": "Lucien de Rubempré has made a deal with the devil in the form of the Machiavellian Abbé Carlos Herrera, who may or may not be an actual abbé. Herrera offers Lucien fame and fortune if he will be blindly obedient to Hererra’s every instruction. As Lucien is deeply in debt at the time, he readily agrees. Things go swimmingly until Lucien falls for Esther Gobseck, a poor but beautiful courtesan in Paris. Esther is not in Herrera’s plans for Lucien, so he tells her he will help her restore her name and station if she will go away to a convent. This she does, all the while longing for Lucien. Thus the stage is set for Balzac’s version of a Greek tragedy. Esther is seen out walking one night by a rich German banker, who becomes obsessed with her. When Herrera finds out, he determines to use the banker’s infatuation with her as a means of getting a large sum of money to buy back Lucien’s family estate. Amidst Herrera’s plotting, Lucien and Esther continue to pine for each other, until the story culminates in a tragic, and ironic, end.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Sharp & Satirical",
+        "Romantic & Heartfelt",
+        "Epic History",
+        "Lyrical & Poetic"
+      ],
+      "wordCount": 192763,
+      "estimatedPages": 701,
+      "readingTimeMinutes": 771,
+      "coverUrl": "https://standardebooks.org/images/covers/honore-de-balzac_scenes-from-a-courtesans-life_james-waring/0a765d55baeef9eb15f000806d0f8807643d41ca/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/honore-de-balzac/scenes-from-a-courtesans-life/james-waring/downloads/honore-de-balzac_scenes-from-a-courtesans-life_james-waring.epub?source=download",
+      "publishedAt": "2026-12-28"
+    },
     {
       "slug": "edgar-rice-burroughs/tanar-of-pellucidar",
       "title": "Tanar of Pellucidar",
