@@ -1,7 +1,25 @@
 {
-  "updatedAt": "2026-12-29T14:12:50.827Z",
-  "count": 1560,
+  "updatedAt": "2026-12-30T13:23:18.705Z",
+  "count": 1561,
   "books": [
+    {
+      "slug": "aristotle/eudemian-ethics/j-solomon",
+      "title": "Eudemian Ethics",
+      "author": "Aristotle",
+      "description": "Aristotle considers how we might best live our lives, and how we can know we have the right answer to that question. He determines that there’s one goal we’re all after, and the best way to achieve that goal is through activity that promotes and enacts human excellences. These excellences are the virtues: characteristic habits of acting in a well-chosen, moderate fashion, between the extremes of excess or deficiency that we’re tempted to by the passions. The Eudemian Ethics is less well-known today than the Nicomachean Ethics. The two works cover the same subject matter, but not quite in the same way. In particular, some of the virtues Aristotle discusses in this work, as well as his discussion of how what we would today call “moral luck” affects ethical evaluation, are neglected in the Nicomachean Ethics. Readers who are interested in Aristotelian ethics can get a stereoscopic view by viewing the subject through both the Eudemian and Nicomachean lenses.",
+      "subjects": [
+        "Philosophy"
+      ],
+      "moods": [
+        "Philosophical & Reflective"
+      ],
+      "wordCount": 36527,
+      "estimatedPages": 133,
+      "readingTimeMinutes": 146,
+      "coverUrl": "https://standardebooks.org/images/covers/aristotle_eudemian-ethics_j-solomon/a413952065a8e9b2606822ee2de543456eefd75c/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/aristotle/eudemian-ethics/j-solomon/downloads/aristotle_eudemian-ethics_j-solomon.epub?source=download",
+      "publishedAt": "2026-12-30"
+    },
     {
       "slug": "honore-de-balzac/scenes-from-a-courtesans-life/james-waring",
       "title": "Scenes from a Courtesan’s Life",
