@@ -1,7 +1,44 @@
 {
-  "updatedAt": "2026-12-30T13:23:18.705Z",
-  "count": 1561,
+  "updatedAt": "2026-12-31T13:39:32.113Z",
+  "count": 1563,
   "books": [
+    {
+      "slug": "thornton-wilder/the-cabala",
+      "title": "The Cabala",
+      "author": "Thornton Wilder",
+      "description": "The Cabala is Thornton Wilder’s first novel, published in 1926. The book is told from the point of view of a young American man arriving in Rome for the first time, about which city he has romantic and unrealistic notions. His friend, with whom he has been traveling, tells him about “The Cabala,” a group of rich and aristocratic people who are rumored to be highly influential in the city and in Italy generally. Eventually he meets some of these people and gradually enters into their affairs and disputes. The book was inspired by the eight months Wilder stayed in Rome at the American Academy, as is is reflected in his dedication.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt"
+      ],
+      "wordCount": 42955,
+      "estimatedPages": 156,
+      "readingTimeMinutes": 172,
+      "coverUrl": "https://standardebooks.org/images/covers/thornton-wilder_the-cabala/779fbccddf827b569fffd580a58eb0224073949c/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/thornton-wilder/the-cabala/downloads/thornton-wilder_the-cabala.epub?source=download",
+      "publishedAt": "2026-12-31"
+    },
+    {
+      "slug": "j-gresham-machen/christianity-and-liberalism",
+      "title": "Christianity and Liberalism",
+      "author": "J. Gresham Machen",
+      "description": "Christianity and Liberalism appeared in 1923 when the Presbyterian Church in the U.S.A. was in the middle of a significant conflict known as the modernist-fundamentalist controversy. J. Gresham Machen, then Assistant Professor of New Testament Literature and Exegesis at Princeton Theological Seminary, argued that the liberal theology which had become increasingly embedded in Presbyterian pulpits was not a modernized version of Christianity at all, but “a totally diverse type of religious belief” that borrowed Christian vocabulary. Machen presents his argument over several chapters devoted to Christian doctrine, God and man, the Bible, the person and work of Christ, the doctrine of salvation, and the Church. He compares the traditional orthodox understanding of each topic with the liberal view, revealing the deep differences between these perspectives. Christianity and Liberalism is widely regarded as a pivotal work of American Protestantism. As a result of the modernist-fundamentalist controversy, Machen founded the Independent Board for Presbyterian Foreign Missions and Westminster Theological Seminary.",
+      "subjects": [
+        "Nonfiction",
+        "Spirituality"
+      ],
+      "moods": [
+        "Philosophical & Reflective"
+      ],
+      "wordCount": 56453,
+      "estimatedPages": 205,
+      "readingTimeMinutes": 226,
+      "coverUrl": "https://standardebooks.org/images/covers/j-gresham-machen_christianity-and-liberalism/a3ea7a76b61d160809256b517502a50026bbbda9/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/j-gresham-machen/christianity-and-liberalism/downloads/j-gresham-machen_christianity-and-liberalism.epub?source=download",
+      "publishedAt": "2026-12-31"
+    },
     {
       "slug": "aristotle/eudemian-ethics/j-solomon",
       "title": "Eudemian Ethics",
