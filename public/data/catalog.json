@@ -1,7 +1,304 @@
 {
-  "updatedAt": "2026-12-31T13:39:32.113Z",
-  "count": 1563,
+  "updatedAt": "2027-01-02T12:47:46.231Z",
+  "count": 1578,
   "books": [
+    {
+      "slug": "virginia-woolf/the-waves",
+      "title": "The Waves",
+      "author": "Virginia Woolf",
+      "description": "The Waves is considered by many critics to be the apex of Virginia Woolf’s experimental stream-of-consciousness prose style. In it we enter the minds of six friends who have known each other since their early days. We follow their lives from childhood to old age as they navigate their lives and the death of a dear, seventh friend. The narrative is framed by brief interludes describing the sun slowly rising over the waters. After each interlude, the narrative weaves together the interior monologues of the characters. While each one is a distinct personality, overall they each meditate on similar hopes, fears, and desires, giving the impression of a more unified whole. Woolf herself wrote in her diary that the six were meant to be “facets of consciousness illuminating a sense of continuity.” In some ways, The Waves is a roman-a-clef, as Woolf is said to have based the characters in part on some of her close friends and Bloomsbury Group associates, including E. M. Forster, T. S. Eliot, Lytton Strachey, Mary Hutchinson, Vanessa Bell, and her own brother Thoby Stephen.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Epic History"
+      ],
+      "wordCount": 77380,
+      "estimatedPages": 281,
+      "readingTimeMinutes": 310,
+      "coverUrl": "https://standardebooks.org/images/covers/virginia-woolf_the-waves/959daf907fdb9c4a6d1d1334cda28d31ac1e08f6/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/virginia-woolf/the-waves/downloads/virginia-woolf_the-waves.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "william-faulkner/sanctuary",
+      "title": "Sanctuary",
+      "author": "William Faulkner",
+      "description": "Mississippi, 1929. When her drunken date wrecks his car on a remote country road, the daughter of a powerful judge is stranded overnight at a decaying mansion controlled by violent bootleggers, plunging her into a waking nightmare. A subsequent murder at the hideout draws an idealistic lawyer into the plot, leading him into an underworld where the sole witness to the truth is hidden away. Behind the façade of Southern respectability lies a darker world governed by exploitation and moral indifference. In the collision of youthful recklessness, backwoods violence, abuse of power, and small-town respectability, William Faulkner depicts a society where idealism falters before human cruelty, innocence can be irrevocably lost, and true sanctuary belongs only to those with the wealth and indifference to buy it. Sanctuary was a commercial breakthrough for Faulkner, and also firmly established his critical reputation as a master of Southern Gothic. Despite this, Faulkner called it a “potboiler” and claimed to have written it purely for financial reasons.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Dark & Atmospheric",
+        "Sleuth & Suspense",
+        "Philosophical & Reflective"
+      ],
+      "wordCount": 79485,
+      "estimatedPages": 289,
+      "readingTimeMinutes": 318,
+      "coverUrl": "https://standardebooks.org/images/covers/william-faulkner_sanctuary/36ae377ebb3bc2854e623f7b8353485d6488dd6a/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/william-faulkner/sanctuary/downloads/william-faulkner_sanctuary.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "willa-cather/shadows-on-the-rock",
+      "title": "Shadows on the Rock",
+      "author": "Willa Cather",
+      "description": "Euclid Auclair is an apothecary living with his young daughter Cécile in colonial Quebec around the end of the 17th century. As winter settles in, they find themselves once again cut off from the wider world as ship traffic ceases until early summer. But as we follow the lives of this small family in the frigid frontier, we’re drawn into a richer historical world: Euclid is the personal physician of Count de Frontenac, the Governor General of New France, and both Bishop Laval and his successor, de Saint-Vallier, weave in and out of the gentle and reflective narrative. Cather’s powers of description are in full display as she paints this vivid portrait of life in a burgeoning, but isolated, colony bordered by icy waters on one side and dangerous wilderness on the other. The episodic story gives readers a sense of what it might have been like to try to build a life in the new world, and the inclusion of several important historical figures adds an air of verisimilitude.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Swashbuckling",
+        "Romantic & Heartfelt",
+        "Epic History",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 68254,
+      "estimatedPages": 248,
+      "readingTimeMinutes": 273,
+      "coverUrl": "https://standardebooks.org/images/covers/willa-cather_shadows-on-the-rock/141d4160e4fd6285d9aef254c79b7b809afbea3e/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/willa-cather/shadows-on-the-rock/downloads/willa-cather_shadows-on-the-rock.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "the-detection-club/the-floating-admiral",
+      "title": "The Floating Admiral",
+      "author": "The Detection Club",
+      "description": "Admiral Penistone is a retired navy man living in the small town of Lingham—that is, until his body is found floating down the river in a small boat, stabbed through the heart. He had been dining with his niece at the Vicar’s house, and he was found in the Vicar’s boat. Inspector Rudge is called in to unmask the killer in this mysterious case. The Floating Admiral is a very unique work, in that it’s the first work to be authored chapter by chapter by the members of the Detection Club, a British social club of crime writers. Each member composed one chapter one by one in the chain narrative, bound to deal with all of the details left by the author of the preceding chapter, and bound to work with a definite solution in mind. These solutions were presented to the organizer in sealed envelopes and included in the book’s appendix. The members of the club who wrote chapters for The Floating Admiral include Agatha Christie, G. K. Chesterton, Dorothy L. Sayers, Ronald A. Knox, Freeman Wills Crofts, and more.",
+      "subjects": [
+        "Fiction",
+        "Mystery"
+      ],
+      "moods": [
+        "Sleuth & Suspense"
+      ],
+      "wordCount": 93101,
+      "estimatedPages": 339,
+      "readingTimeMinutes": 372,
+      "coverUrl": "https://standardebooks.org/images/covers/the-detection-club_the-floating-admiral/e406300cc6a2f82578c1d397aa0f44629fa40d54/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/the-detection-club/the-floating-admiral/downloads/the-detection-club_the-floating-admiral.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "edgar-rice-burroughs/tarzan-the-invincible",
+      "title": "Tarzan the Invincible",
+      "author": "Edgar Rice Burroughs",
+      "description": "Outsiders have arrived in Tarzan’s domain: An international cabal from Russia, America, and Arabia have gathered in Africa with the goal of plunging the West back into a worldwide war. When Tarzan discovers their dangerous aims, he and his friends must use cunning, strength, and more than a few well-aimed arrows to thwart them and save the lives of millions. The fourteenth book in the Tarzan series, Tarzan the Invincible was first published serially between 1930 and 1931 in Blue Book magazine.",
+      "subjects": [
+        "Adventure",
+        "Fiction"
+      ],
+      "moods": [
+        "Swashbuckling",
+        "Epic History"
+      ],
+      "wordCount": 72421,
+      "estimatedPages": 263,
+      "readingTimeMinutes": 290,
+      "coverUrl": "https://standardebooks.org/images/covers/edgar-rice-burroughs_tarzan-the-invincible/737737d15e9c8acbc0145e69ed560197f4242aa9/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/edgar-rice-burroughs/tarzan-the-invincible/downloads/edgar-rice-burroughs_tarzan-the-invincible.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "robert-raynolds/brothers-in-the-west",
+      "title": "Brothers in the West",
+      "author": "Robert Raynolds",
+      "description": "David and Charles are free spirits who live in nature, who have nothing besides each other and the thrill of experiencing the richness of wildlife and the landscape that surrounds them. Their contact with civilization is scarce, serving only as a means to replenish their supplies and relax before returning to the wild. One fateful day they meet Jean Grosjean, a struggling French immigrant, and Karin, the young woman under his care. Karin is both thankful for and repulsed by the life she shares with Jean, who saved her from the harsh life of a neglected orphan. She seems doomed to spend her days alongside a bitter and paranoid man whom she could never fall in love with. After several visits to Grosjean’s home, David and Charles do something that would forever change everyone’s lives: they kidnap Karin to free her from her captivity. Grosjean vows to have his revenge and to reclaim the love that has been cruelly snatched away from him. Brothers in the West, Robert Raynolds’ first novel, explores the different forms of passion that can exist between men and women across various stages in life, how survival in the wild depends on adaptability and past experiences, and how tragedy and good fortune can both bring together and separate people in unexpected ways.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt",
+        "Epic History",
+        "Wanderlust & Discovery",
+        "Lyrical & Poetic"
+      ],
+      "wordCount": 102134,
+      "estimatedPages": 371,
+      "readingTimeMinutes": 409,
+      "coverUrl": "https://standardebooks.org/images/covers/robert-raynolds_brothers-in-the-west/e04d1c558dd7aa80781b082322005766227c2cc8/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/robert-raynolds/brothers-in-the-west/downloads/robert-raynolds_brothers-in-the-west.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "pearl-s-buck/the-good-earth",
+      "title": "The Good Earth",
+      "author": "Pearl S. Buck",
+      "description": "In rural China at the turn of the twentieth century, a young farmer and a former slave begin married life with little more than a small plot of land. Through years of hardship, they raise a family and gradually build a life of security and wealth. As their fortunes rise, their ambitions grow, posing challenges to the life they’ve built together. Pearl S. Buck’s Pulitzer Prize-winning novel explores the enduring bond between people and the land, examining the complex relationships between wealth, family, and tradition. The story considers how changing fortunes transform personal ambitions and family relationships, and how the pursuit of wealth can alter one’s relationship with the foundations of success.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 114896,
+      "estimatedPages": 418,
+      "readingTimeMinutes": 460,
+      "coverUrl": "https://standardebooks.org/images/covers/pearl-s-buck_the-good-earth/19d1455d8522f269638ed1ca31586208a2bb2b52/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/pearl-s-buck/the-good-earth/downloads/pearl-s-buck_the-good-earth.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "p-g-wodehouse/if-i-were-you",
+      "title": "If I Were You",
+      "author": "P. G. Wodehouse",
+      "description": "Tony, the Earl of Droitwich, is engaged to the rich and beautiful Violet by arrangement. While visiting his country home, his childhood nurse Bella comes to visit with her son Syd, a barber, and manicurist Polly. Bella soon reveals a family secret that comedically upends the family’s entire class system. This book, based on a play by Wodehouse and Guy Bolton, takes place in three acts and reflects the witty and fast-paced banter Wodehouse is famous for. Its dialectical dialog perfectly encapsulates the class distinction between the characters and lends the book a delightful energy.",
+      "subjects": [
+        "Comedy"
+      ],
+      "moods": [
+        "Whimsical & Cozy",
+        "Sharp & Satirical",
+        "Romantic & Heartfelt"
+      ],
+      "wordCount": 49087,
+      "estimatedPages": 178,
+      "readingTimeMinutes": 196,
+      "coverUrl": "https://standardebooks.org/images/covers/p-g-wodehouse_if-i-were-you/af7c2e182f1bdca69cc3764dda7ca3f62c274bc4/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/p-g-wodehouse/if-i-were-you/downloads/p-g-wodehouse_if-i-were-you.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "kate-obrien/without-my-cloak",
+      "title": "Without My Cloak",
+      "author": "Kate O’Brien",
+      "description": "In 1860, Anthony Considine arrives in the small Irish town of Mellick upon a stolen horse. Thus begins the generation-spanning saga of the Considine family. We follow Anthony’s son, “Honest John,” as he becomes a successful forage merchant with seven children; then we turn to his children, who each struggle in their social positions as upper-middle-class professionals and wives in the heart of the Victorian era; and finally his grandchildren, who bear an even brighter flame of individualism and desire. The major theme of the novel is the recurring tensions between one’s desires and feelings, and the pressure inherent in one’s societal roles and their expectations. While some of the Considine family appear largely content in these roles, Honest John’s daughter Caroline struggles in an unhappy marriage, and his grandson Denis, a sensitive and artistically inclined intellectual, falls in love with a girl who’s well outside his class. Both relationships feature a strong undercurrent of physical desire, something that Kate O’Brien explores with subtlety and tact. While O’Brien probes the dynamic between individualism and society, she takes advantage of the Victorian era’s fast-changing social and technological landscape to tease out how such rapid changes can affect generations. Fast overland and oversea travel allows people to quickly move from—and back to—the island of Ireland to other reaches of the vast British Empire and even further abroad, posing the question of whether society and its expectations can ever be escaped.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt",
+        "Epic History",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 161119,
+      "estimatedPages": 586,
+      "readingTimeMinutes": 644,
+      "coverUrl": "https://standardebooks.org/images/covers/kate-obrien_without-my-cloak/0c9d6678fb6028b11a7a7e7595eb07eab0467771/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/kate-obrien/without-my-cloak/downloads/kate-obrien_without-my-cloak.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "franklin-w-dixon/what-happened-at-midnight",
+      "title": "What Happened at Midnight",
+      "author": "Franklin W. Dixon",
+      "description": "The Hardy boys and their friends are enjoying themselves at a party at Chet Morton’s farm: hanging out, dancing, eating mountains of food. Moved to share their spoils with another group of kids not invited to the party, Joe Hardy and a friend go to offer them some cake. But as the clock strikes midnight, Joe disappears without a trace. Eager to keep everyone calm, the guests decide it was a practical joke, but Frank Hardy isn’t so sure. Has someone from their past come back for revenge, or is this a new foe who has finally outwitted the famous amateur sleuths? This book was first published in 1931 and then rewritten in 1967. This Standard Ebooks edition follows the original 1931 edition.",
+      "subjects": [
+        "Adventure",
+        "Children’s",
+        "Fiction"
+      ],
+      "moods": [
+        "Swashbuckling",
+        "Whimsical & Cozy",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 43000,
+      "estimatedPages": 156,
+      "readingTimeMinutes": 172,
+      "coverUrl": "https://standardebooks.org/images/covers/franklin-w-dixon_what-happened-at-midnight/21a1e866e7b3f95f115a9d2849267e51cb001483/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/franklin-w-dixon/what-happened-at-midnight/downloads/franklin-w-dixon_what-happened-at-midnight.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "erich-maria-remarque/the-road-back/a-w-wheen",
+      "title": "The Road Back",
+      "author": "Erich Maria Remarque",
+      "description": "While Erich Maria Remarque’s most famous novel, All Quiet on the Western Front, follows young German soldiers trying to survive trench warfare during World War I, its sequel, The Road Back follows some of the same soldiers trying to return to civilian life after the signing of the November Armistice, the treaty that ended the Great War. Ernst Birkholz is the novel’s protagonist. A grammar school pupil before the war, he finds it difficult to reconnect with civilians after returning from the front, since German society still has a romantic and sanitized perception of the conflict. The pessimism of the returning soldiers is one of the novel’s major themes. A World War I veteran himself, Remarque uses some of his own experiences as inspiration. Although not strictly autobiographical, The Road Back was written by a man who experienced firsthand the brutal conditions of mechanized warfare. Like its predecessor All Quiet on the Western Front, The Road Back was first serialized before being published as a novel, and was also banned in Nazi Germany.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Swashbuckling",
+        "Romantic & Heartfelt",
+        "Epic History"
+      ],
+      "wordCount": 88369,
+      "estimatedPages": 321,
+      "readingTimeMinutes": 353,
+      "coverUrl": "https://standardebooks.org/images/covers/erich-maria-remarque_the-road-back_a-w-wheen/808d5581886d29f95c2a86b517953727179863d2/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/erich-maria-remarque/the-road-back/a-w-wheen/downloads/erich-maria-remarque_the-road-back_a-w-wheen.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "dorothy-l-sayers/the-five-red-herrings",
+      "title": "The Five Red Herrings",
+      "author": "Dorothy L. Sayers",
+      "description": "Lord Peter Wimsey is on one of his periodic holidays in rural Galloway, enjoying the company of the artistic community in that part of southwest Scotland. After one evening’s carousing, an especially abrasive artist named Campbell draws the ire of several of his colleagues. The next morning he’s found dead, apparently by accident. But, as Wimsey discovers at the scene, foul play seems certain. Who might have committed the murder—if murder it was? Six of Campbell’s colleagues had ill-tempered, belligerent exchanges with him the previous night. In all likelihood, only one could be the culprit, and that means five of them are “red herrings.” This is the seventh outing for Dorothy L. Sayers’s aristocratic sleuth. Although Harriet Vane is introduced in the previous book, Strong Poison, and is to become deeply significant both for Wimsey the character and Sayers the author, she’s absent from this mystery. Instead, The Five Red Herrings is very much a puzzle mystery in the manner of the Golden Age of detective fiction. As Alan Jacobs, Sayers’s most recent biographer, notes, the novel is “a tribute to the part of Scotland where she and Mac” (her husband) spent their holidays in the 1930s.",
+      "subjects": [
+        "Fiction",
+        "Mystery"
+      ],
+      "moods": [
+        "Sleuth & Suspense"
+      ],
+      "wordCount": 111925,
+      "estimatedPages": 407,
+      "readingTimeMinutes": 448,
+      "coverUrl": "https://standardebooks.org/images/covers/dorothy-l-sayers_the-five-red-herrings/272e06083a23f9c789f387c08fbbc33e7a33454b/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/dorothy-l-sayers/the-five-red-herrings/downloads/dorothy-l-sayers_the-five-red-herrings.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "dorothy-m-richardson/dawns-left-hand",
+      "title": "Dawn’s Left Hand",
+      "author": "Dorothy M. Richardson",
+      "description": "Dawn’s Left Hand is the tenth “chapter volume” of Dorothy M. Richardson’s pioneering semi-autobiographical series, Pilgrimage. Returning home from an inspiring trip to the Swiss ski country, series protagonist Miriam Henderson sees her London life with new eyes and seizes control of it. She extricates herself from a bad lodging situation and handles proposals and propositions. Sexuality, marriage, and free love—including an exploration of same sex love—are major themes of this novel, though they’re handled obliquely. The characters of Hypo and Alma Wilson are generally understood to be proxies for H. G. Wells and Amy Catherine Robbins Wells—despite explicit references to an author named “Wells” elsewhere in the story.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Romantic & Heartfelt",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 48381,
+      "estimatedPages": 176,
+      "readingTimeMinutes": 194,
+      "coverUrl": "https://standardebooks.org/images/covers/dorothy-m-richardson_dawns-left-hand/9927fdb9ebd98cfd806e73883823d94b4a200494/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/dorothy-m-richardson/dawns-left-hand/downloads/dorothy-m-richardson_dawns-left-hand.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "dashiell-hammett/the-glass-key",
+      "title": "The Glass Key",
+      "author": "Dashiell Hammett",
+      "description": "Small-town politician Paul Madvig’s reelection campaign hits a major stumbling block when the local senator’s son is found murdered, and everyone suspects Madvig is complicit. His loyal fixer and best friend—the hard-boiled and capable Ned Beaumont—sets out to clear his boss’s name by whatever means possible, despite it looking increasingly likely that Paul was behind the killing in the first place. The Glass Key was written following the enormous success of The Maltese Falcon. Initially serialized in Black Mask magazine starting in 1930, the episodes were edited slightly and collected into a novel in 1931. The choice of a risk-taking fixer as a protagonist was a departure from Hammett’s usual detective fiction, but it didn’t hurt the book’s success; it outsold all his previous works. In particular, Ned’s complex relationship with Paul has received much critical attention in the years since its publication, and the book has received praise from authors like Raymond Chandler and Dorothy Parker.",
+      "subjects": [
+        "Fiction"
+      ],
+      "moods": [
+        "Sleuth & Suspense"
+      ],
+      "wordCount": 64305,
+      "estimatedPages": 234,
+      "readingTimeMinutes": 257,
+      "coverUrl": "https://standardebooks.org/images/covers/dashiell-hammett_the-glass-key/4a817982ec6877ae3e05eb755cb6a1ee051e6819/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/dashiell-hammett/the-glass-key/downloads/dashiell-hammett_the-glass-key.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
+    {
+      "slug": "carolyn-keene/the-secret-at-shadow-ranch",
+      "title": "The Secret at Shadow Ranch",
+      "author": "Carolyn Keene",
+      "description": "Amateur sleuth Nancy Drew’s friends George Fayne and Bess Marvin invite her to spend the summer at a ranch in Arizona. While there, they enjoy horseback riding and hikes in the mountain, but find themselves drawn to a young girl who appears to be mistreated by her guardian. Where did she come from—and was she kidnapped? The Secret at Shadow Ranch marks the first appearance of the characters Bess Marvin and George Fayne, who would go on to be Nancy’s companions in future stories. First published in 1931, the story was almost entirely rewritten in 1965 and republished under with the “at” in the title changed to “of.” This Standard Ebooks edition follows the first edition text.",
+      "subjects": [
+        "Children’s",
+        "Mystery"
+      ],
+      "moods": [
+        "Sleuth & Suspense",
+        "Whimsical & Cozy",
+        "Wanderlust & Discovery"
+      ],
+      "wordCount": 38992,
+      "estimatedPages": 142,
+      "readingTimeMinutes": 156,
+      "coverUrl": "https://standardebooks.org/images/covers/carolyn-keene_the-secret-at-shadow-ranch/970a3a98376d73f4a43bf81471c65762ac048cab/cover.jpg",
+      "epubUrl": "https://standardebooks.org/ebooks/carolyn-keene/the-secret-at-shadow-ranch/downloads/carolyn-keene_the-secret-at-shadow-ranch.epub?source=download",
+      "publishedAt": "2027-01-01"
+    },
     {
       "slug": "thornton-wilder/the-cabala",
       "title": "The Cabala",
